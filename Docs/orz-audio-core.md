@@ -64,6 +64,9 @@ swift build --product OrzAudioCore
 # TypeScript 类型检查
 cd SDK/Web && npm run build
 
+# 性能基线（同一机器上比趋势，见 performance.md）
+node script/benchmark.mjs --binary .cmake-build/macos-arm64/orz_benchmark --seconds 10
+
 # Sanitizer 构建（builtin-lite：ym/mid/bp 都是本仓库自己的 C 代码）
 cmake --preset sanitize-asan  && cmake --build --preset sanitize-asan
 ctest --test-dir .cmake-build/sanitize-asan --output-on-failure

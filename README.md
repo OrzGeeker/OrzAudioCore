@@ -40,6 +40,7 @@ Format, profile, decoder versions and cache namespaces are generated from
 `decoder-manifest.json`; `orz_build_info()` and release `metadata/build-info.json`
 share that contract. Platform guides: [apple](Docs/apple.md), [Android](Docs/android.md),
 [Web](Docs/web.md), [consumer matrix](Docs/consumer-matrix.md),
+[streaming contract](Docs/streaming.md), [performance baselines](Docs/performance.md),
 [licensing](Docs/licensing.md) and [lockfile schema](Docs/lockfile.md).
 
 Before tagging a release, validate every package projection and generated file:

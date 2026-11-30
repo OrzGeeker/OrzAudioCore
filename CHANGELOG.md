@@ -26,6 +26,17 @@ ABI 1.1 (backwards compatible; older struct sizes keep working).
   the registry, and `stream_info.format_id` reports the format that actually
   opened the stream.
 
+### Tooling
+
+- `Tests/Benchmarks/benchmark.c` + `script/benchmark.mjs` produce per-format
+  create/first-chunk/realtime/seek numbers as JSON and Markdown
+  (`benchmarks/<platform>.{json,md}`); the full-profile CI job uploads them next
+  to the conformance reports. Report-only: thresholds are opt-in via
+  `--baseline ... --fail-on-regression`.
+- `script/abi-report.mjs` snapshots the public `orz_*` surface and struct
+  layouts, checks it against `abi/abi-baseline.json` in CI, and ships
+  `metadata/abi-report.json` inside native artifacts.
+
 ### Streaming wrapper
 
 - Added `OrzAudioCoreStream` (SwiftPM product + source target inside the Apple

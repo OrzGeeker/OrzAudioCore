@@ -201,10 +201,20 @@ jobs:
           node script/run-conformance.mjs
           --binary .cmake-build/${{ steps.host.outputs.preset }}/orz_conformance
           --out conformance --platform macos-arm64 --require-all
+      - name: Benchmark full profile
+        run: >-
+          node script/benchmark.mjs
+          --binary .cmake-build/${{ steps.host.outputs.preset }}/orz_benchmark
+          --platform macos-arm64 --seconds 10
+          --out benchmarks/macos-arm64.json --markdown benchmarks/macos-arm64.md
+      # Report-only for now: runner hardware varies, so thresholds stay opt-in
+      # (`--baseline ... --fail-on-regression`) for stable machines.
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-full-macos
-          path: conformance/
+          path: |
+            conformance/
+            benchmarks/
 
   web-binding:
     runs-on: ubuntu-24.04
