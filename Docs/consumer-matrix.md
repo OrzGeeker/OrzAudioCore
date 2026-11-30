@@ -63,6 +63,11 @@ Every native artifact carries `metadata/abi-report.json` (public `ORZ_API` symbo
 plus struct layouts for that platform); `script/abi-report.mjs --check
 abi/abi-baseline.json` is a CI gate for accidental ABI breaks.
 
+CI also runs the `builtin-lite` profile under AddressSanitizer and
+UndefinedBehaviorSanitizer (`sanitize-asan` / `sanitize-ubsan` presets) plus the
+`ym`/`mid`/`bp` conformance fixtures. Note: LeakSanitizer is Linux-only, so
+macOS runs those presets with `ASAN_OPTIONS=detect_leaks=0`.
+
 Every release attaches `conformance/<platform>/` JSON reports for every fixture
 in `Tests/conformance/manifest.json`. `script/compare-conformance.mjs` compares
 native, Apple and Web reports. Expected platform differences are recorded in the

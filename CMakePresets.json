@@ -179,6 +179,32 @@
         "ORZ_BUILD_TESTS": "ON",
         "ORZ_NATIVE_LIB": "${sourceDir}/.wasm-build/native"
       }
+    },
+    {
+      "name": "sanitize-asan",
+      "displayName": "sanitize-asan (builtin-lite)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "ORZ_PROFILE": "builtin-lite",
+        "ORZ_BUILD_TESTS": "ON",
+        "CMAKE_C_FLAGS": "-fsanitize=address -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS": "-fsanitize=address -fno-omit-frame-pointer",
+        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address"
+      }
+    },
+    {
+      "name": "sanitize-ubsan",
+      "displayName": "sanitize-ubsan (builtin-lite)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "ORZ_PROFILE": "builtin-lite",
+        "ORZ_BUILD_TESTS": "ON",
+        "CMAKE_C_FLAGS": "-fsanitize=undefined -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS": "-fsanitize=undefined -fno-omit-frame-pointer",
+        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=undefined"
+      }
     }
   ],
   "buildPresets": [
@@ -245,6 +271,14 @@
     {
       "name": "windows-x86_64-full",
       "configurePreset": "windows-x86_64-full"
+    },
+    {
+      "name": "sanitize-asan",
+      "configurePreset": "sanitize-asan"
+    },
+    {
+      "name": "sanitize-ubsan",
+      "configurePreset": "sanitize-ubsan"
     }
   ]
 }

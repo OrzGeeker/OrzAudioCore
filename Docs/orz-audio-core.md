@@ -64,6 +64,12 @@ swift build --product OrzAudioCore
 # TypeScript 类型检查
 cd SDK/Web && npm run build
 
+# Sanitizer 构建（builtin-lite：ym/mid/bp 都是本仓库自己的 C 代码）
+cmake --preset sanitize-asan  && cmake --build --preset sanitize-asan
+ctest --test-dir .cmake-build/sanitize-asan --output-on-failure
+cmake --preset sanitize-ubsan && cmake --build --preset sanitize-ubsan
+ctest --test-dir .cmake-build/sanitize-ubsan --output-on-failure
+
 # 校验 manifest、npm lockfile、CMake 与发布版本一致性
 node script/check-release-readiness.mjs
 

@@ -150,17 +150,31 @@ jobs:
 
   sanitizer-lite:
     runs-on: ubuntu-24.04
+    env:
+      ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      # `sanitize-asan` / `sanitize-ubsan` presets exist for local runs; CI uses
+      # the combined build so one job covers both findings.
       - run: >-
           cmake -S . -B .cmake-build/sanitizer-lite
           -DORZ_PROFILE=builtin-lite -DORZ_BUILD_TESTS=ON
-          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
           -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
       - run: cmake --build .cmake-build/sanitizer-lite
       - run: ctest --test-dir .cmake-build/sanitizer-lite --output-on-failure
+      - run: node script/fetch-conformance-fixtures.mjs --format ym,mid,bp
+      - name: Lite conformance under sanitizers
+        run: >-
+          node script/run-conformance.mjs
+          --binary .cmake-build/sanitizer-lite/orz_conformance
+          --out conformance/sanitizer-lite --platform sanitizer-lite
+          --formats ym,mid,bp
 
   full-macos:
     runs-on: macos-15
