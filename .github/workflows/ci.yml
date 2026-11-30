@@ -13,9 +13,16 @@ concurrency:
 
 jobs:
   abi-lite:
+    # `name` keeps the required-check contexts stable; `runner` is where the leg
+    # actually runs. Hosted macos-15 runners are currently cancelled after
+    # ~15 min in queue for this org, while the xcode-27 larger runner works.
+    name: abi-lite (${{ matrix.label }})
     strategy:
-      matrix: {os: [macos-15, ubuntu-24.04]}
-    runs-on: ${{ matrix.os }}
+      matrix:
+        include:
+          - {label: macos-15, runner: xcode-27}
+          - {label: ubuntu-24.04, runner: ubuntu-24.04}
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -116,12 +123,13 @@ jobs:
           path: conformance/
 
   conformance-lite:
+    name: conformance-lite (${{ matrix.os }}, ${{ matrix.platform }})
     strategy:
       matrix:
         include:
-          - {os: macos-15, platform: macos-arm64-lite}
-          - {os: ubuntu-24.04, platform: linux-x86_64-lite}
-    runs-on: ${{ matrix.os }}
+          - {os: macos-15, runner: xcode-27, platform: macos-arm64-lite}
+          - {os: ubuntu-24.04, runner: ubuntu-24.04, platform: linux-x86_64-lite}
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -211,7 +219,7 @@ jobs:
       - run: ctest --test-dir .cmake-build/sanitize-tsan --output-on-failure
 
   full-macos:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -255,7 +263,7 @@ jobs:
           path: benchmarks/
 
   apple-simulator-smoke:
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
       - name: Build builtin-lite xcframework
