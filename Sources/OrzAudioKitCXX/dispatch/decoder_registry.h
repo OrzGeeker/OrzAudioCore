@@ -10,6 +10,7 @@ typedef struct OrzDecoderDescriptor {
     const char *decoder_id;
     const char *decoder_version;
     const char *category;
+    const char *group;   // presentation bucket: modules / retro / synth / standard / other
     uint32_t capabilities;
     uint32_t platform_flags;
     const Decoder *decoder;

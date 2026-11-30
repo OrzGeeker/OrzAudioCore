@@ -46,8 +46,8 @@ extern const Decoder decoder_bp;
 #define BASE_CAPS (ORZ_CAP_RENDER | ORZ_CAP_DURATION | ORZ_CAP_PROBE | ORZ_CAP_CONCURRENT_INSTANCES)
 #define NAV_CAPS (BASE_CAPS | ORZ_CAP_SEEK | ORZ_CAP_SUBSONG)
 #define ALL_PLATFORMS 0x07u /* native, wasm, future mobile wrapper */
-#define ENTRY(fmt, title, id, ver, group, caps, symbol) \
-    { fmt, title, id, ver, group, caps, ALL_PLATFORMS, &symbol }
+#define ENTRY(fmt, title, id, ver, category, group, caps, symbol) \
+    { fmt, title, id, ver, category, group, caps, ALL_PLATFORMS, &symbol }
 
 static const OrzDecoderDescriptor registry[] = {
 #include "decoder_manifest.generated.inc"

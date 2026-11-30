@@ -179,6 +179,66 @@
         "ORZ_BUILD_TESTS": "ON",
         "ORZ_NATIVE_LIB": "${sourceDir}/.wasm-build/native"
       }
+    },
+    {
+      "name": "sanitize-asan",
+      "displayName": "sanitize-asan (builtin-lite)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "ORZ_PROFILE": "builtin-lite",
+        "ORZ_BUILD_TESTS": "ON",
+        "CMAKE_C_FLAGS": "-fsanitize=address -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS": "-fsanitize=address -fno-omit-frame-pointer",
+        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address"
+      }
+    },
+    {
+      "name": "sanitize-ubsan",
+      "displayName": "sanitize-ubsan (builtin-lite)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "ORZ_PROFILE": "builtin-lite",
+        "ORZ_BUILD_TESTS": "ON",
+        "CMAKE_C_FLAGS": "-fsanitize=undefined -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS": "-fsanitize=undefined -fno-omit-frame-pointer",
+        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=undefined"
+      }
+    },
+    {
+      "name": "sanitize-tsan",
+      "displayName": "sanitize-tsan (builtin-lite)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "ORZ_PROFILE": "builtin-lite",
+        "ORZ_BUILD_TESTS": "ON",
+        "CMAKE_C_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer",
+        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=thread"
+      }
+    },
+    {
+      "name": "fuzz",
+      "displayName": "fuzz (builtin-lite, clang + libFuzzer)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "ORZ_PROFILE": "builtin-lite",
+        "ORZ_BUILD_TESTS": "OFF",
+        "ORZ_BUILD_FUZZERS": "ON",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++"
+      }
+    },
+    {
+      "name": "fuzz-libfuzzer",
+      "displayName": "fuzz (coverage-guided libFuzzer)",
+      "inherits": "fuzz",
+      "cacheVariables": {
+        "ORZ_FUZZ_USE_LIBFUZZER": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -245,6 +305,26 @@
     {
       "name": "windows-x86_64-full",
       "configurePreset": "windows-x86_64-full"
+    },
+    {
+      "name": "sanitize-asan",
+      "configurePreset": "sanitize-asan"
+    },
+    {
+      "name": "sanitize-ubsan",
+      "configurePreset": "sanitize-ubsan"
+    },
+    {
+      "name": "sanitize-tsan",
+      "configurePreset": "sanitize-tsan"
+    },
+    {
+      "name": "fuzz",
+      "configurePreset": "fuzz"
+    },
+    {
+      "name": "fuzz-libfuzzer",
+      "configurePreset": "fuzz-libfuzzer"
     }
   ]
 }

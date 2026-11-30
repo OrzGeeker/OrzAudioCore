@@ -1,12 +1,28 @@
 name: OrzAudioCore
 
-on: [push, pull_request]
+on:
+  push:
+    # Branch pushes go through pull_request; running both produced duplicate
+    # runs whose cancelled twin made required checks look unstable.
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   abi-lite:
+    # `name` keeps the required-check contexts stable; `runner` is where the leg
+    # actually runs. Hosted macos-15 runners are currently cancelled after
+    # ~15 min in queue for this org, while the xcode-27 larger runner works.
+    name: abi-lite (${{ matrix.label }})
     strategy:
-      matrix: {os: [macos-15, ubuntu-24.04]}
-    runs-on: ${{ matrix.os }}
+      matrix:
+        include:
+          - {label: macos-15, runner: xcode-27}
+          - {label: ubuntu-24.04, runner: ubuntu-24.04}
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,6 +33,8 @@ jobs:
       - run: cmake --preset builtin-lite
       - run: cmake --build --preset builtin-lite
       - run: ctest --test-dir .cmake-build/builtin-lite --output-on-failure
+      - name: ABI compatibility report
+        run: node script/abi-report.mjs --library .cmake-build/builtin-lite/libOrzAudioCore.a --check abi/abi-baseline.json
       - run: swift test
       - run: cmake --install .cmake-build/builtin-lite --prefix "$RUNNER_TEMP/orzcore"
       - run: cmake -S Tests/SDK/consumer -B "$RUNNER_TEMP/consumer" -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/orzcore"
@@ -105,12 +123,13 @@ jobs:
           path: conformance/
 
   conformance-lite:
+    name: conformance-lite (${{ matrix.os }}, ${{ matrix.platform }})
     strategy:
       matrix:
         include:
-          - {os: macos-15, platform: macos-arm64-lite}
-          - {os: ubuntu-24.04, platform: linux-x86_64-lite}
-    runs-on: ${{ matrix.os }}
+          - {os: macos-15, runner: xcode-27, platform: macos-arm64-lite}
+          - {os: ubuntu-24.04, runner: ubuntu-24.04, platform: linux-x86_64-lite}
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -148,20 +167,59 @@ jobs:
 
   sanitizer-lite:
     runs-on: ubuntu-24.04
+    env:
+      ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      # `sanitize-asan` / `sanitize-ubsan` presets exist for local runs; CI uses
+      # the combined build so one job covers both findings.
       - run: >-
           cmake -S . -B .cmake-build/sanitizer-lite
           -DORZ_PROFILE=builtin-lite -DORZ_BUILD_TESTS=ON
-          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
           -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
       - run: cmake --build .cmake-build/sanitizer-lite
       - run: ctest --test-dir .cmake-build/sanitizer-lite --output-on-failure
+      - run: node script/fetch-conformance-fixtures.mjs --format ym,mid,bp
+      - name: Lite conformance under sanitizers
+        run: >-
+          node script/run-conformance.mjs
+          --binary .cmake-build/sanitizer-lite/orz_conformance
+          --out conformance/sanitizer-lite --platform sanitizer-lite
+          --formats ym,mid,bp
+
+  fuzz-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node script/fetch-conformance-fixtures.mjs --format ym,mid,bp
+      # Linux clang ships libclang_rt.fuzzer; Xcode's clang does not, which is
+      # why the preset is opt-in and the portable driver is the default.
+      - name: libFuzzer (30s)
+        run: ORZ_FUZZ_LIBFUZZER=1 ORZ_FUZZ_PRESET=fuzz-libfuzzer ./script/fuzz.sh 30
+
+  tsan:
+    runs-on: ubuntu-24.04
+    env:
+      TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake --preset sanitize-tsan
+      - run: cmake --build --preset sanitize-tsan
+      # Two interleaved handles + 12 parallel decoders must stay race-free.
+      # macOS TSan is not usable here (runtime CHECK failure in pthread_join on
+      # recent macOS), so this job pins Linux.
+      - run: ctest --test-dir .cmake-build/sanitize-tsan --output-on-failure
 
   full-macos:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -185,10 +243,35 @@ jobs:
           node script/run-conformance.mjs
           --binary .cmake-build/${{ steps.host.outputs.preset }}/orz_conformance
           --out conformance --platform macos-arm64 --require-all
+      - name: Benchmark full profile
+        run: >-
+          node script/benchmark.mjs
+          --binary .cmake-build/${{ steps.host.outputs.preset }}/orz_benchmark
+          --platform macos-arm64 --seconds 10
+          --out benchmarks/macos-arm64.json --markdown benchmarks/macos-arm64.md
+      # Report-only for now: runner hardware varies, so thresholds stay opt-in
+      # (`--baseline ... --fail-on-regression`) for stable machines.
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-full-macos
           path: conformance/
+      # Benchmarks are a separate artifact: mixing paths moved the artifact root
+      # to the repo root, which broke `download-artifact ... path: conformance`.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks-full-macos
+          path: benchmarks/
+
+  apple-simulator-smoke:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build builtin-lite xcframework
+        run: ./script/build-xcframework.sh --profile builtin-lite
+      # Links the simulator slice with the C API *and* compiles the shipping
+      # OrzAudioCoreStream source against it, then runs both on a booted sim.
+      - name: Link and run on iOS simulator
+        run: ./script/smoke-apple-simulator.sh
 
   web-binding:
     runs-on: ubuntu-24.04

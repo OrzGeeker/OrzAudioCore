@@ -1,5 +1,70 @@
 # Changelog
 
+## 1.5.0
+
+ABI 1.1 (backwards compatible; older struct sizes keep working).
+
+### Navigation
+
+- `orz_decoder_seek()` now clamps out-of-range targets and, for formats whose
+  library cannot seek, re-creates the decoder and renders forward. Advertised as
+  `ORZ_CAP_SEEK_FAST_FORWARD` with a per-format `fastForwardSeek` manifest flag
+  (SID, V2M, MIDI, AHX/THX and AdPlug opt out: emulation is too slow for a
+  progress bar). `orz_decoder_cancel()` aborts the fast-forward.
+- Native seek added for SAP (`ASAP_Seek`), SPC (`gme_seek`) and SC68 (index into
+  the materialized PCM).
+- `orz_get_subsong_info()` reports per-subsong `title`, `duration_seconds` and
+  `ORZ_SUBSONG_FLAG_DEFAULT`. Implemented for libopenmpt, gme (NSF/SPC), SID,
+  SAP and SC68. `stream_info.subsong_count` is now real for those formats.
+
+### Input and format detection
+
+- `orz_decoder_create_file_v1()` opens a file directly (mmap where possible,
+  read fallback) so callers no longer need the whole input in RAM. WASM returns
+  `ORZ_ERROR_UNSUPPORTED_OPERATION`.
+- `format_hint` is now a hint: unknown or rejected hints fall back to probing
+  the registry, and `stream_info.format_id` reports the format that actually
+  opened the stream.
+
+### Tooling
+
+- `Tests/Benchmarks/benchmark.c` + `script/benchmark.mjs` produce per-format
+  create/first-chunk/realtime/seek numbers as JSON and Markdown
+  (`benchmarks/<platform>.{json,md}`); the full-profile CI job uploads them next
+  to the conformance reports. Report-only: thresholds are opt-in via
+  `--baseline ... --fail-on-regression`.
+- `script/abi-report.mjs` snapshots the public `orz_*` surface and struct
+  layouts, checks it against `abi/abi-baseline.json` in CI, and ships
+  `metadata/abi-report.json` inside native artifacts.
+
+### Streaming wrapper
+
+- Added `OrzAudioCoreStream` (SwiftPM product + source target inside the Apple
+  full archive): one decode thread feeding a bounded ring, non-blocking
+  `read(into:frames:)` for realtime sinks, queued `seek`/`selectSubsong`, pause
+  that keeps buffered PCM, underrun/max-buffer diagnostics and a bounded
+  `close()`. It uses the C ABI only, so the same source compiles against
+  `OrzAudioKitCXX` and the XCFramework `OrzAudioCore` module.
+
+### Metadata and observability
+
+- `orz_format_info.group` reports the presentation bucket
+  (`modules`/`retro`/`synth`/`standard`/`other`) straight from
+  `decoder-manifest.json`, so clients no longer re-derive it from `category`.
+- `orz_decoder_get_stats()` exposes per-handle counters (render calls, rendered
+  frames, seek calls, fast-forward seeks, subsong selects, EOS hits, input
+  bytes) for pressure tests and performance baselines; conformance now records
+  them and the Swift/Kotlin/TypeScript bindings surface them.
+
+### Compatibility
+
+- `orz_stream_info.format_id` is appended after the reserved block. Callers that
+  declare the 1.0 `struct_size` keep working untouched.
+- Capability bits are derived from `decoder-manifest.json` (`seek`, `subsong`,
+  `fastForwardSeek`); `audio_engine.c` no longer hardcodes NAV/BASE caps.
+- New `orz_abi_v11` consumer test covers file creation, hint probing, subsong
+  metadata, seek clamping and struct-size compatibility.
+
 ## 1.4.0
 
 ### SDK metadata and cache namespaces

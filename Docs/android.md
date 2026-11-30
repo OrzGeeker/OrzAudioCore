@@ -29,12 +29,14 @@ OrzAudioCore-<ver>-android-full/
 `assets/orz/licenses`。消费方只需一行 Gradle 依赖，不需要 NDK：
 
 ```kotlin
-implementation("com.orzgeeker:audio-core-android:1.4.0")
+implementation("com.orzgeeker:audio-core-android:1.5.0")
 ```
 
 Kotlin API 与 Swift/TS 对齐：`OrzAudioCore.buildInfoObject` / `profile` /
-`cacheNamespace` / `supportedFormats`、`createDecoder()`、`AudioDecoder`
-（render/seek/subsong/cancel/close）与 `PcmStream`。AAR 的 `.so` 只导出
+`cacheNamespace` / `supportedFormats`、`createDecoder()` / `createDecoderFromFile()`（ABI 1.1）、
+`AudioDecoder`（render/seek/subsong/subsongInfo/cancel/close）与 `PcmStream`。
+`info.formatID` 报告实际打开的格式；`supportsNativeSeek` / `supportsFastForwardSeek` 决定是否
+展示定位控件（SID/V2M/MIDI/AHX/AdPlug 不快进）；子歌默认项以 `isDefault` 为准，不要假设索引 0。AAR 的 `.so` 只导出
 `Java_com_orzgeeker_audiocore_OrzAudioCore_*`，第三方符号全部 local；16KB 页对齐
 由 CMake 的 `-z,max-page-size=16384` 保证。
 

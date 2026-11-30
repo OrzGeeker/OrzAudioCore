@@ -40,6 +40,7 @@ Format, profile, decoder versions and cache namespaces are generated from
 `decoder-manifest.json`; `orz_build_info()` and release `metadata/build-info.json`
 share that contract. Platform guides: [apple](Docs/apple.md), [Android](Docs/android.md),
 [Web](Docs/web.md), [consumer matrix](Docs/consumer-matrix.md),
+[streaming contract](Docs/streaming.md), [performance baselines](Docs/performance.md),
 [licensing](Docs/licensing.md) and [lockfile schema](Docs/lockfile.md).
 
 Before tagging a release, validate every package projection and generated file:
@@ -47,6 +48,8 @@ Before tagging a release, validate every package projection and generated file:
 ```bash
 node script/check-release-readiness.mjs
 node script/generate-decoder-manifest.mjs --check
+node script/abi-report.mjs --library .cmake-build/builtin-lite/libOrzAudioCore.a \
+  --check abi/abi-baseline.json
 node --test script/lib/manifest.test.mjs
 ```
 
@@ -70,6 +73,7 @@ node script/compare-conformance.mjs conformance/macos-arm64 conformance/linux-x8
 
 - C/C++: CMake install package and pkg-config metadata.
 - Swift: source package and iOS XCFramework for builtin-lite; versioned full-profile macOS SDK tarball.
+  `OrzAudioCoreStream` ships a bounded-ring streaming wrapper (decode thread → PCM ring).
 - Web: `SDK/Web`, published as `@orzmusic/audio-core` with versioned WASM assets
   and the official worker/AudioWorklet bridge. Package with
   `script/package-web-sdk.sh`; see [Docs/web.md](Docs/web.md).

@@ -11,10 +11,34 @@ data class DecoderStreamInfo(
     val channels: Int,
     val durationMs: Long,
     val subsongCount: Int,
-    val capabilities: Int
+    val capabilities: Int,
+    /** Format that actually opened the stream (ABI 1.1); may differ from the hint. */
+    val formatID: String
 ) {
     val durationSeconds: Double get() = durationMs / 1000.0
+
+    /** Backing library can seek without decoding forward. */
+    val supportsNativeSeek: Boolean get() = (capabilities and CAP_SEEK) != 0
+
+    /** `seekMs` re-creates the decoder and renders forward (ABI 1.1). */
+    val supportsFastForwardSeek: Boolean get() = (capabilities and CAP_SEEK_FAST_FORWARD) != 0
+
+    val supportsSeek: Boolean get() = supportsNativeSeek || supportsFastForwardSeek
+
+    private companion object {
+        const val CAP_SEEK = 1 shl 2
+        const val CAP_SEEK_FAST_FORWARD = 1 shl 6
+    }
 }
+
+/** One subsong's metadata (ABI 1.1). [title] is null when the format has no names. */
+data class DecoderSubsongInfo(
+    val index: Int,
+    val title: String?,
+    /** Negative when the format cannot report it without playback. */
+    val durationMs: Long,
+    val isDefault: Boolean
+)
 
 /** Formats compiled into the current profile, generated from decoder-manifest.json. */
 data class DecoderFormatInfo(
@@ -23,12 +47,29 @@ data class DecoderFormatInfo(
     val decoderID: String,
     val decoderVersion: String,
     val category: String,
+    /** Presentation bucket from the manifest: modules / retro / synth / other. */
+    val group: String,
     val seek: Boolean,
-    val subsong: Boolean
+    val subsong: Boolean,
+    /** Render-forward seek is practical for this format (ABI 1.1). */
+    val fastForwardSeek: Boolean = true
 ) {
     val capabilities: Int
-        get() = (if (seek) 1 shl 2 else 0) or (if (subsong) 1 shl 3 else 0)
+        get() = (if (seek) 1 shl 2 else 0) or
+            (if (subsong) 1 shl 3 else 0) or
+            (if (fastForwardSeek) 1 shl 6 else 0)
 }
+
+/** Per-handle counters (ABI 1.1) for pressure tests and performance baselines. */
+data class DecoderStats(
+    val renderCalls: Long,
+    val renderedFrames: Long,
+    val seekCalls: Long,
+    val fastForwardSeeks: Long,
+    val subsongSelects: Long,
+    val endOfStreamCount: Long,
+    val inputBytes: Long
+)
 
 data class ProbeResult(val format: String, val confidence: Int)
 
@@ -151,8 +192,28 @@ object OrzAudioCore {
     }
 
     /**
-     * Create a decoder. The caller owns the returned [AudioDecoder] and must
-     * call [AudioDecoder.close].
+     * Create a decoder straight from a file (ABI 1.1). The SDK memory-maps the
+     * file and keeps it for the handle lifetime, so the caller must not delete
+     * or rewrite it while the decoder is open.
+     *
+     * @param format optional hint; `null` lets the SDK probe the content.
+     * @param subsong 0 starts at the first tune; >0 selects that subsong.
+     */
+    fun createDecoderFromFile(file: File, format: String? = null, subsong: Int = 0): AudioDecoder {
+        if (!isAvailable) throw OrzAudioCoreException(-7, "liborzaudio.so is unavailable")
+        if (!file.isFile || file.length() < 32L) {
+            throw OrzAudioCoreException(-1, "input missing or too small: ${file.absolutePath}")
+        }
+        val handle = nativeCreateDecoderFromFile(file.absolutePath, format?.let { it.lowercase() }, subsong)
+        if (handle == 0L) {
+            throw OrzAudioCoreException(-4, "cannot create ${format ?: "auto"} decoder (unsupported or corrupt)")
+        }
+        return AudioDecoder(handle)
+    }
+
+    /**
+     * Create a decoder from memory. The caller owns the returned [AudioDecoder]
+     * and must call [AudioDecoder.close].
      *
      * @param subsong 0 selects the default tune; >0 calls the C ABI's
      *                select_subsong.
@@ -187,6 +248,11 @@ object OrzAudioCore {
 
     // JNI implementation: audio-core/src/main/cpp/orz_jni.c
     external fun nativeCreateDecoder(data: ByteArray, format: String, subsong: Int): Long
+    external fun nativeCreateDecoderFromFile(path: String, format: String?, subsong: Int): Long
+    external fun nativeStreamFormatId(handle: Long): String?
+    external fun nativeSubsongInfo(handle: Long, index: Int): LongArray?
+    external fun nativeSubsongTitle(handle: Long, index: Int): String?
+    external fun nativeStats(handle: Long): LongArray?
     external fun nativeStreamInfo(handle: Long): LongArray?
     external fun nativeRenderF32(handle: Long, out: FloatArray, frames: Int): Int
     external fun nativeSeek(handle: Long, positionMs: Long): Int
@@ -217,7 +283,8 @@ class AudioDecoder internal constructor(private var handle: Long) : Closeable {
             channels = values[1].toInt(),
             durationMs = values[2],
             subsongCount = values[3].toInt(),
-            capabilities = values[4].toInt()
+            capabilities = values[4].toInt(),
+            formatID = OrzAudioCore.nativeStreamFormatId(handle)?.let { it.lowercase() } ?: ""
         )
     }
 
@@ -247,6 +314,41 @@ class AudioDecoder internal constructor(private var handle: Long) : Closeable {
         return OrzAudioCore.nativeSelectSubsong(handle, index) == 0
     }
 
+    /**
+     * Subsong metadata (ABI 1.1). Index 0 is not necessarily the default song:
+     * check [DecoderSubsongInfo.isDefault] (SAP/SC68 disks pick their own).
+     */
+    fun subsongInfo(index: Int): DecoderSubsongInfo? {
+        val current = handle
+        if (current == 0L || index < 0) return null
+        val values = OrzAudioCore.nativeSubsongInfo(current, index) ?: return null
+        val status = values[0].toInt()
+        if (status != 0) return null
+        return DecoderSubsongInfo(
+            index = index,
+            title = OrzAudioCore.nativeSubsongTitle(current, index),
+            durationMs = values[1],
+            isDefault = (values[2].toInt() and SUBSONG_FLAG_DEFAULT) != 0
+        )
+    }
+
+    /** Snapshot of this handle's counters (ABI 1.1). */
+    fun stats(): DecoderStats? {
+        val current = handle
+        if (current == 0L) return null
+        val values = OrzAudioCore.nativeStats(current) ?: return null
+        if (values.size < 7) return null
+        return DecoderStats(
+            renderCalls = values[0],
+            renderedFrames = values[1],
+            seekCalls = values[2],
+            fastForwardSeeks = values[3],
+            subsongSelects = values[4],
+            endOfStreamCount = values[5],
+            inputBytes = values[6]
+        )
+    }
+
     /** Interrupt an in-flight [renderF32] from another thread. */
     fun cancel() {
         val current = handle
@@ -259,5 +361,9 @@ class AudioDecoder internal constructor(private var handle: Long) : Closeable {
             handle = 0L
             OrzAudioCore.nativeDestroy(current)
         }
+    }
+
+    private companion object {
+        const val SUBSONG_FLAG_DEFAULT = 1
     }
 }

@@ -1,0 +1,316 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "script/abi-report.mjs",
+  "abi": {
+    "major": 1,
+    "minor": 1
+  },
+  "platform": {
+    "os": "darwin",
+    "arch": "arm64",
+    "pointerBits": 64
+  },
+  "symbols": [
+    "orz_abi_version",
+    "orz_build_info",
+    "orz_decoder_cancel",
+    "orz_decoder_create_file_v1",
+    "orz_decoder_create_memory",
+    "orz_decoder_destroy_v1",
+    "orz_decoder_get_stats",
+    "orz_decoder_get_stream_info",
+    "orz_decoder_render_f32",
+    "orz_decoder_reset",
+    "orz_decoder_seek",
+    "orz_decoder_select_subsong_v1",
+    "orz_get_format_count",
+    "orz_get_format_info",
+    "orz_get_subsong_info",
+    "orz_probe",
+    "orz_status_message"
+  ],
+  "verifiedLibrary": ".cmake-build/builtin-lite/libOrzAudioCore.a",
+  "structs": {
+    "orz_decoder_config": {
+      "size": 56,
+      "align": 8,
+      "fields": [
+        {
+          "name": "struct_size",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "abi_version",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "subsong",
+          "offset": 8,
+          "size": 4
+        },
+        {
+          "name": "reserved_flags",
+          "offset": 12,
+          "size": 4
+        },
+        {
+          "name": "max_input_bytes",
+          "offset": 16,
+          "size": 8
+        },
+        {
+          "name": "reserved",
+          "offset": 24,
+          "size": 32
+        }
+      ]
+    },
+    "orz_stream_info": {
+      "size": 72,
+      "align": 8,
+      "fields": [
+        {
+          "name": "struct_size",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "abi_version",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "sample_rate",
+          "offset": 8,
+          "size": 4
+        },
+        {
+          "name": "channels",
+          "offset": 12,
+          "size": 4
+        },
+        {
+          "name": "duration_seconds",
+          "offset": 16,
+          "size": 8
+        },
+        {
+          "name": "subsong_count",
+          "offset": 24,
+          "size": 4
+        },
+        {
+          "name": "capabilities",
+          "offset": 28,
+          "size": 4
+        },
+        {
+          "name": "reserved",
+          "offset": 32,
+          "size": 32
+        },
+        {
+          "name": "format_id",
+          "offset": 64,
+          "size": 8
+        }
+      ]
+    },
+    "orz_format_info": {
+      "size": 80,
+      "align": 8,
+      "fields": [
+        {
+          "name": "struct_size",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "abi_version",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "format_id",
+          "offset": 8,
+          "size": 8
+        },
+        {
+          "name": "display_name",
+          "offset": 16,
+          "size": 8
+        },
+        {
+          "name": "decoder_id",
+          "offset": 24,
+          "size": 8
+        },
+        {
+          "name": "decoder_version",
+          "offset": 32,
+          "size": 8
+        },
+        {
+          "name": "category",
+          "offset": 40,
+          "size": 8
+        },
+        {
+          "name": "capabilities",
+          "offset": 48,
+          "size": 4
+        },
+        {
+          "name": "platform_flags",
+          "offset": 52,
+          "size": 4
+        },
+        {
+          "name": "reserved",
+          "offset": 56,
+          "size": 16
+        },
+        {
+          "name": "group",
+          "offset": 72,
+          "size": 8
+        }
+      ]
+    },
+    "orz_subsong_info": {
+      "size": 64,
+      "align": 8,
+      "fields": [
+        {
+          "name": "struct_size",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "abi_version",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "index",
+          "offset": 8,
+          "size": 4
+        },
+        {
+          "name": "flags",
+          "offset": 12,
+          "size": 4
+        },
+        {
+          "name": "duration_seconds",
+          "offset": 16,
+          "size": 8
+        },
+        {
+          "name": "title",
+          "offset": 24,
+          "size": 8
+        },
+        {
+          "name": "reserved",
+          "offset": 32,
+          "size": 32
+        }
+      ]
+    },
+    "orz_decoder_stats": {
+      "size": 96,
+      "align": 8,
+      "fields": [
+        {
+          "name": "struct_size",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "abi_version",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "render_calls",
+          "offset": 8,
+          "size": 8
+        },
+        {
+          "name": "rendered_frames",
+          "offset": 16,
+          "size": 8
+        },
+        {
+          "name": "seek_calls",
+          "offset": 24,
+          "size": 8
+        },
+        {
+          "name": "seek_fast_forward_calls",
+          "offset": 32,
+          "size": 8
+        },
+        {
+          "name": "subsong_selects",
+          "offset": 40,
+          "size": 8
+        },
+        {
+          "name": "end_of_stream_count",
+          "offset": 48,
+          "size": 8
+        },
+        {
+          "name": "input_bytes",
+          "offset": 56,
+          "size": 8
+        },
+        {
+          "name": "reserved",
+          "offset": 64,
+          "size": 32
+        }
+      ]
+    },
+    "orz_probe_result": {
+      "size": 40,
+      "align": 8,
+      "fields": [
+        {
+          "name": "struct_size",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "abi_version",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "format_id",
+          "offset": 8,
+          "size": 8
+        },
+        {
+          "name": "confidence",
+          "offset": 16,
+          "size": 4
+        },
+        {
+          "name": "reserved_flags",
+          "offset": 20,
+          "size": 4
+        },
+        {
+          "name": "reserved",
+          "offset": 24,
+          "size": 16
+        }
+      ]
+    }
+  }
+}

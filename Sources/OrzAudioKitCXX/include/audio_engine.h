@@ -24,6 +24,11 @@ typedef struct {
     int (*context_get_subsong_count)(void *context);
     int (*context_select_subsong)(void *context, int subsong);
     int (*context_seek_ms)(void *context, int position_ms);
+    // Optional subsong metadata (ABI 1.1). Fills index/flags/duration/title of
+    // `out`. Return 0 on success, -1 when the format has no subsong support and
+    // -2 when `index` is out of range. Callers (the dispatcher) own the struct
+    // header fields.
+    int (*context_get_subsong_info)(void *context, int index, struct orz_subsong_info *out);
 } Decoder;
 
 typedef struct OrzDecoderHandle OrzDecoderHandle;

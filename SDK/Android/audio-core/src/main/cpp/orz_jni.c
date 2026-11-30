@@ -255,3 +255,127 @@ Java_com_orzgeeker_audiocore_OrzAudioCore_nativeBuildInfo(
     const char *info = orz_build_info();
     return (*env)->NewStringUTF(env, info ? info : "{}");
 }
+
+JNIEXPORT jlong JNICALL
+Java_com_orzgeeker_audiocore_OrzAudioCore_nativeCreateDecoderFromFile(
+        JNIEnv *env, jobject thiz, jstring j_path, jstring j_format, jint j_subsong) {
+    (void)thiz;
+    if (!j_path) return 0;
+
+    const char *path = (*env)->GetStringUTFChars(env, j_path, NULL);
+    if (!path) return 0;
+    const char *format = j_format ? (*env)->GetStringUTFChars(env, j_format, NULL) : NULL;
+    if (j_format && !format) {
+        (*env)->ReleaseStringUTFChars(env, j_path, path);
+        return 0;
+    }
+
+    orz_decoder_config cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.struct_size = (uint32_t)sizeof(cfg);
+    cfg.abi_version = ORZ_ABI_VERSION;
+    cfg.subsong = (uint32_t)(j_subsong > 0 ? j_subsong : 0);
+
+    OrzDecoderHandle *handle = NULL;
+    /* ABI 1.1: the file stays mapped for the handle lifetime; the hint may be
+       NULL, in which case the SDK probes the registry. */
+    orz_status status = orz_decoder_create_file_v1(path, format, &cfg, &handle);
+
+    if (format) (*env)->ReleaseStringUTFChars(env, j_format, format);
+    if (status != ORZ_OK || !handle) {
+        LOGE("create from file failed: %s subsong=%d status=%d (%s)",
+             path, (int)cfg.subsong, (int)status, orz_status_message(status));
+        (*env)->ReleaseStringUTFChars(env, j_path, path);
+        return 0;
+    }
+    LOGI("decoder created from file: %s subsong=%d handle=%p", path, (int)cfg.subsong, (void *)handle);
+    (*env)->ReleaseStringUTFChars(env, j_path, path);
+    return (jlong)(intptr_t)handle;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_orzgeeker_audiocore_OrzAudioCore_nativeStreamFormatId(
+        JNIEnv *env, jobject thiz, jlong j_handle) {
+    (void)thiz;
+    OrzDecoderHandle *handle = as_handle(j_handle);
+    if (!handle) return NULL;
+
+    orz_stream_info info;
+    memset(&info, 0, sizeof(info));
+    info.struct_size = (uint32_t)sizeof(info);
+    info.abi_version = ORZ_ABI_VERSION;
+    if (orz_decoder_get_stream_info(handle, &info) != ORZ_OK || !info.format_id) return NULL;
+    return (*env)->NewStringUTF(env, info.format_id);
+}
+
+/* Returns [status, durationMs, flags]; status is the orz_status value. */
+JNIEXPORT jlongArray JNICALL
+Java_com_orzgeeker_audiocore_OrzAudioCore_nativeSubsongInfo(
+        JNIEnv *env, jobject thiz, jlong j_handle, jint j_index) {
+    (void)thiz;
+    OrzDecoderHandle *handle = as_handle(j_handle);
+    if (!handle || j_index < 0) return NULL;
+
+    orz_subsong_info subsong;
+    memset(&subsong, 0, sizeof(subsong));
+    subsong.struct_size = (uint32_t)sizeof(subsong);
+    subsong.abi_version = ORZ_ABI_VERSION;
+    orz_status status = orz_get_subsong_info(handle, (uint32_t)j_index, &subsong);
+
+    jlong values[3];
+    values[0] = (jlong)status;
+    values[1] = status == ORZ_OK ? (jlong)(subsong.duration_seconds * 1000.0) : -1;
+    values[2] = status == ORZ_OK ? (jlong)subsong.flags : 0;
+
+    jlongArray out = (*env)->NewLongArray(env, 3);
+    if (!out) return NULL;
+    (*env)->SetLongArrayRegion(env, out, 0, 3, values);
+    return out;
+}
+
+/* Titles point into the decoder handle, so they are copied into a jstring here. */
+JNIEXPORT jstring JNICALL
+Java_com_orzgeeker_audiocore_OrzAudioCore_nativeSubsongTitle(
+        JNIEnv *env, jobject thiz, jlong j_handle, jint j_index) {
+    (void)thiz;
+    OrzDecoderHandle *handle = as_handle(j_handle);
+    if (!handle || j_index < 0) return NULL;
+
+    orz_subsong_info subsong;
+    memset(&subsong, 0, sizeof(subsong));
+    subsong.struct_size = (uint32_t)sizeof(subsong);
+    subsong.abi_version = ORZ_ABI_VERSION;
+    if (orz_get_subsong_info(handle, (uint32_t)j_index, &subsong) != ORZ_OK) return NULL;
+    if (!subsong.title || !subsong.title[0]) return NULL;
+    return (*env)->NewStringUTF(env, subsong.title);
+}
+
+/* Returns [renderCalls, renderedFrames, seekCalls, fastForwardSeeks,
+   subsongSelects, endOfStream, inputBytes]; null when unavailable. */
+JNIEXPORT jlongArray JNICALL
+Java_com_orzgeeker_audiocore_OrzAudioCore_nativeStats(
+        JNIEnv *env, jobject thiz, jlong j_handle) {
+    (void)thiz;
+    OrzDecoderHandle *handle = as_handle(j_handle);
+    if (!handle) return NULL;
+
+    orz_decoder_stats stats;
+    memset(&stats, 0, sizeof(stats));
+    stats.struct_size = (uint32_t)sizeof(stats);
+    stats.abi_version = ORZ_ABI_VERSION;
+    if (orz_decoder_get_stats(handle, &stats) != ORZ_OK) return NULL;
+
+    jlong values[7];
+    values[0] = (jlong)stats.render_calls;
+    values[1] = (jlong)stats.rendered_frames;
+    values[2] = (jlong)stats.seek_calls;
+    values[3] = (jlong)stats.seek_fast_forward_calls;
+    values[4] = (jlong)stats.subsong_selects;
+    values[5] = (jlong)stats.end_of_stream_count;
+    values[6] = (jlong)stats.input_bytes;
+
+    jlongArray out = (*env)->NewLongArray(env, 7);
+    if (!out) return NULL;
+    (*env)->SetLongArrayRegion(env, out, 0, 7, values);
+    return out;
+}

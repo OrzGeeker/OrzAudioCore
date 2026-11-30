@@ -11,6 +11,8 @@ typedef struct {
     int render_buf_size;
     int total_duration_ms;
     int source_channels;
+    int songs;
+    int default_song;
 } ASAPContext;
 
 static void context_destroy(void *opaque);
@@ -36,7 +38,11 @@ static void *context_create(const char *format, const unsigned char *data, int l
     if (info) {
         ctx->total_duration_ms = ASAPInfo_GetDuration(info, 0);
         ctx->source_channels = ASAPInfo_GetChannels(info);
+        ctx->songs = ASAPInfo_GetSongs(info);
+        ctx->default_song = ASAPInfo_GetDefaultSong(info);
     }
+    if (ctx->songs < 1) ctx->songs = 1;
+    if (ctx->default_song < 0 || ctx->default_song >= ctx->songs) ctx->default_song = 0;
     if (ctx->source_channels != 1 && ctx->source_channels != 2) ctx->source_channels = 2;
     if (ctx->total_duration_ms <= 0) ctx->total_duration_ms = 120000;
 
@@ -92,6 +98,44 @@ static int context_render(void *opaque, float *out, int frames) {
     return rendered_frames;
 }
 
+// ── subsong / seek ──
+
+static int context_get_subsong_count(void *opaque) {
+    ASAPContext *ctx = (ASAPContext *)opaque;
+    return ctx && ctx->asap ? ctx->songs : -1;
+}
+
+static int context_select_subsong(void *opaque, int subsong) {
+    ASAPContext *ctx = (ASAPContext *)opaque;
+    if (!ctx || !ctx->asap || subsong < 0 || subsong >= ctx->songs) return -1;
+    const ASAPInfo *info = ASAP_GetInfo(ctx->asap);
+    int duration = info ? ASAPInfo_GetDuration(info, subsong) : -1;
+    if (duration <= 0) duration = 120000;
+    if (!ASAP_PlaySong(ctx->asap, subsong, duration)) return -1;
+    ctx->total_duration_ms = duration;
+    return 0;
+}
+
+// ASAP keeps its own absolute playback position, so seeking is instant.
+static int context_seek_ms(void *opaque, int position_ms) {
+    ASAPContext *ctx = (ASAPContext *)opaque;
+    if (!ctx || !ctx->asap || position_ms < 0) return -1;
+    return ASAP_Seek(ctx->asap, position_ms) ? 0 : -1;
+}
+
+static int context_get_subsong_info(void *opaque, int index, orz_subsong_info *out) {
+    ASAPContext *ctx = (ASAPContext *)opaque;
+    if (!ctx || !ctx->asap || !out) return -1;
+    if (index < 0 || index >= ctx->songs) return -2;
+    const ASAPInfo *info = ASAP_GetInfo(ctx->asap);
+    if (!info) return -1;
+    int duration = ASAPInfo_GetDuration(info, index);
+    out->duration_seconds = duration > 0 ? (double)duration / 1000.0 : -1.0;
+    out->title = ASAPInfo_GetTitleOrFilename(info);
+    if (index == ctx->default_song) out->flags |= ORZ_SUBSONG_FLAG_DEFAULT;
+    return 0;
+}
+
 static void context_destroy(void *opaque) {
     ASAPContext *ctx = (ASAPContext *)opaque;
     if (!ctx) return;
@@ -118,5 +162,7 @@ const Decoder decoder_asap = {
     impl_render,
     impl_destroy,
     context_create, context_get_duration, context_get_sample_rate,
-    context_get_channels, context_render, context_destroy
+    context_get_channels, context_render, context_destroy,
+    context_get_subsong_count, context_select_subsong, context_seek_ms,
+    context_get_subsong_info
 };

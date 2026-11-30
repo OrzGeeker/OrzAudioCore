@@ -1,0 +1,553 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "script/benchmark.mjs",
+  "platform": "macos-arm64",
+  "generatedAt": "2026-11-30T13:47:45.175Z",
+  "seconds": 10,
+  "formats": {
+    "ahx": {
+      "format": "ahx",
+      "inputBytes": 4713,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 120,
+      "capabilities": 51,
+      "formatId": "ahx",
+      "createMs": 5.824,
+      "firstChunkMs": 0.07,
+      "audioSeconds": 10,
+      "renderMs": 11.385,
+      "realtimeFactor": 878.349,
+      "earlyEos": false,
+      "seek": null,
+      "stats": {
+        "renderCalls": 216,
+        "renderedFrames": 441000,
+        "seekCalls": 0,
+        "fastForwardSeeks": 0
+      }
+    },
+    "amd": {
+      "format": "amd",
+      "inputBytes": 6107,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 135.3,
+      "capabilities": 51,
+      "formatId": "amd",
+      "createMs": 1.287,
+      "firstChunkMs": 0.37,
+      "audioSeconds": 10,
+      "renderMs": 79.362,
+      "realtimeFactor": 126.005,
+      "earlyEos": false,
+      "seek": null,
+      "stats": {
+        "renderCalls": 216,
+        "renderedFrames": 441000,
+        "seekCalls": 0,
+        "fastForwardSeeks": 0
+      }
+    },
+    "bp": {
+      "format": "bp",
+      "inputBytes": 75904,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 190.08,
+      "capabilities": 115,
+      "formatId": "bp",
+      "createMs": 0.027,
+      "firstChunkMs": 0.01,
+      "audioSeconds": 10,
+      "renderMs": 2.204,
+      "realtimeFactor": 4537.205,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 27.012,
+        "fastForward": true
+      },
+      "stats": {
+        "renderCalls": 1240,
+        "renderedFrames": 4632264,
+        "seekCalls": 1,
+        "fastForwardSeeks": 1
+      }
+    },
+    "d00": {
+      "format": "d00",
+      "inputBytes": 6354,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 120.754,
+      "capabilities": 51,
+      "formatId": "d00",
+      "createMs": 4.276,
+      "firstChunkMs": 0.35,
+      "audioSeconds": 10,
+      "renderMs": 81.315,
+      "realtimeFactor": 122.979,
+      "earlyEos": false,
+      "seek": null,
+      "stats": {
+        "renderCalls": 216,
+        "renderedFrames": 441000,
+        "seekCalls": 0,
+        "fastForwardSeeks": 0
+      }
+    },
+    "fc13": {
+      "format": "fc13",
+      "inputBytes": 35643,
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 76.8,
+      "capabilities": 127,
+      "formatId": "fc13",
+      "createMs": 50.908,
+      "firstChunkMs": 0.354,
+      "audioSeconds": 10,
+      "renderMs": 58.36,
+      "realtimeFactor": 171.35,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 3.2,
+        "fastForward": false
+      },
+      "stats": {
+        "renderCalls": 235,
+        "renderedFrames": 480000,
+        "seekCalls": 1,
+        "fastForwardSeeks": 0
+      }
+    },
+    "fc14": {
+      "format": "fc14",
+      "inputBytes": 67252,
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 359.04,
+      "capabilities": 127,
+      "formatId": "fc14",
+      "createMs": 48.967,
+      "firstChunkMs": 0.294,
+      "audioSeconds": 10,
+      "renderMs": 52.48,
+      "realtimeFactor": 190.549,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 8.817,
+        "fastForward": false
+      },
+      "stats": {
+        "renderCalls": 235,
+        "renderedFrames": 480000,
+        "seekCalls": 1,
+        "fastForwardSeeks": 0
+      }
+    },
+    "hsc": {
+      "format": "hsc",
+      "inputBytes": 10804,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 133.626,
+      "capabilities": 51,
+      "formatId": "hsc",
+      "createMs": 0.619,
+      "firstChunkMs": 0.36,
+      "audioSeconds": 10,
+      "renderMs": 86.136,
+      "realtimeFactor": 116.095,
+      "earlyEos": false,
+      "seek": null,
+      "stats": {
+        "renderCalls": 216,
+        "renderedFrames": 441000,
+        "seekCalls": 0,
+        "fastForwardSeeks": 0
+      }
+    },
+    "it": {
+      "format": "it",
+      "inputBytes": 75584,
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 146.416667,
+      "capabilities": 127,
+      "formatId": "it",
+      "createMs": 54.375,
+      "firstChunkMs": 0.316,
+      "audioSeconds": 10,
+      "renderMs": 74.14,
+      "realtimeFactor": 134.88,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 17.672,
+        "fastForward": false
+      },
+      "stats": {
+        "renderCalls": 235,
+        "renderedFrames": 480000,
+        "seekCalls": 1,
+        "fastForwardSeeks": 0
+      }
+    },
+    "mid": {
+      "format": "mid",
+      "inputBytes": 91816,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 278.575369,
+      "capabilities": 51,
+      "formatId": "mid",
+      "createMs": 0.532,
+      "firstChunkMs": 0.036,
+      "audioSeconds": 10,
+      "renderMs": 16.596,
+      "realtimeFactor": 602.555,
+      "earlyEos": false,
+      "seek": null,
+      "stats": {
+        "renderCalls": 216,
+        "renderedFrames": 441000,
+        "seekCalls": 0,
+        "fastForwardSeeks": 0
+      }
+    },
+    "mo3": {
+      "format": "mo3",
+      "inputBytes": 5015,
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 87.32,
+      "capabilities": 127,
+      "formatId": "mo3",
+      "createMs": 49.826,
+      "firstChunkMs": 0.244,
+      "audioSeconds": 10,
+      "renderMs": 66.285,
+      "realtimeFactor": 150.864,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 5.076,
+        "fastForward": false
+      },
+      "stats": {
+        "renderCalls": 235,
+        "renderedFrames": 480000,
+        "seekCalls": 1,
+        "fastForwardSeeks": 0
+      }
+    },
+    "mod": {
+      "format": "mod",
+      "inputBytes": 90962,
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 87.04,
+      "capabilities": 127,
+      "formatId": "mod",
+      "createMs": 49.46,
+      "firstChunkMs": 0.216,
+      "audioSeconds": 10,
+      "renderMs": 40.822,
+      "realtimeFactor": 244.966,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 4.659,
+        "fastForward": false
+      },
+      "stats": {
+        "renderCalls": 235,
+        "renderedFrames": 480000,
+        "seekCalls": 1,
+        "fastForwardSeeks": 0
+      }
+    },
+    "mtm": {
+      "format": "mtm",
+      "inputBytes": 81674,
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 84.48,
+      "capabilities": 127,
+      "formatId": "mtm",
+      "createMs": 48.028,
+      "firstChunkMs": 0.238,
+      "audioSeconds": 10,
+      "renderMs": 52.988,
+      "realtimeFactor": 188.722,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 3.363,
+        "fastForward": false
+      },
+      "stats": {
+        "renderCalls": 235,
+        "renderedFrames": 480000,
+        "seekCalls": 1,
+        "fastForwardSeeks": 0
+      }
+    },
+    "nsf": {
+      "format": "nsf",
+      "inputBytes": 36992,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 158,
+      "capabilities": 123,
+      "formatId": "nsf",
+      "createMs": 0.538,
+      "firstChunkMs": 0.002,
+      "audioSeconds": 10,
+      "renderMs": 3.979,
+      "realtimeFactor": 2513.194,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 10.053,
+        "fastForward": true
+      },
+      "stats": {
+        "renderCalls": 216,
+        "renderedFrames": 441000,
+        "seekCalls": 1,
+        "fastForwardSeeks": 0
+      }
+    },
+    "rad": {
+      "format": "rad",
+      "inputBytes": 10964,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 131.4,
+      "capabilities": 51,
+      "formatId": "rad",
+      "createMs": 3.003,
+      "firstChunkMs": 0.455,
+      "audioSeconds": 10,
+      "renderMs": 90.991,
+      "realtimeFactor": 109.901,
+      "earlyEos": false,
+      "seek": null,
+      "stats": {
+        "renderCalls": 216,
+        "renderedFrames": 441000,
+        "seekCalls": 0,
+        "fastForwardSeeks": 0
+      }
+    },
+    "s3m": {
+      "format": "s3m",
+      "inputBytes": 199546,
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 118.832,
+      "capabilities": 127,
+      "formatId": "s3m",
+      "createMs": 48.642,
+      "firstChunkMs": 0.227,
+      "audioSeconds": 10,
+      "renderMs": 39.527,
+      "realtimeFactor": 252.992,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 1.228,
+        "fastForward": false
+      },
+      "stats": {
+        "renderCalls": 235,
+        "renderedFrames": 480000,
+        "seekCalls": 1,
+        "fastForwardSeeks": 0
+      }
+    },
+    "sap": {
+      "format": "sap",
+      "inputBytes": 4823,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 84.71,
+      "capabilities": 127,
+      "formatId": "sap",
+      "createMs": 0.441,
+      "firstChunkMs": 0.039,
+      "audioSeconds": 10,
+      "renderMs": 5.317,
+      "realtimeFactor": 1880.76,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 7.882,
+        "fastForward": false
+      },
+      "stats": {
+        "renderCalls": 216,
+        "renderedFrames": 441000,
+        "seekCalls": 1,
+        "fastForwardSeeks": 0
+      }
+    },
+    "sc68": {
+      "format": "sc68",
+      "inputBytes": 17038,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 180,
+      "capabilities": 127,
+      "formatId": "sc68",
+      "createMs": 73.444,
+      "firstChunkMs": 0.002,
+      "audioSeconds": 10,
+      "renderMs": 0.197,
+      "realtimeFactor": 50761.414,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 0,
+        "fastForward": false
+      },
+      "stats": {
+        "renderCalls": 216,
+        "renderedFrames": 441000,
+        "seekCalls": 1,
+        "fastForwardSeeks": 0
+      }
+    },
+    "sid": {
+      "format": "sid",
+      "inputBytes": 7850,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 180,
+      "capabilities": 59,
+      "formatId": "sid",
+      "createMs": 9.586,
+      "firstChunkMs": 2.288,
+      "audioSeconds": 10,
+      "renderMs": 411.503,
+      "realtimeFactor": 24.301,
+      "earlyEos": false,
+      "seek": null,
+      "stats": {
+        "renderCalls": 216,
+        "renderedFrames": 441000,
+        "seekCalls": 0,
+        "fastForwardSeeks": 0
+      }
+    },
+    "spc": {
+      "format": "spc",
+      "inputBytes": 66096,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 164,
+      "capabilities": 127,
+      "formatId": "spc",
+      "createMs": 0.358,
+      "firstChunkMs": 0.017,
+      "audioSeconds": 10,
+      "renderMs": 35.789,
+      "realtimeFactor": 279.415,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 91.916,
+        "fastForward": false
+      },
+      "stats": {
+        "renderCalls": 216,
+        "renderedFrames": 441000,
+        "seekCalls": 1,
+        "fastForwardSeeks": 0
+      }
+    },
+    "thx": {
+      "status": "skipped",
+      "reason": "no .thx fixture in the pinned corpus; ahx covers the same ahx2play decoder"
+    },
+    "v2m": {
+      "format": "v2m",
+      "inputBytes": 283277,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 372,
+      "capabilities": 51,
+      "formatId": "v2m",
+      "createMs": 0.498,
+      "firstChunkMs": 0.351,
+      "audioSeconds": 10,
+      "renderMs": 83.796,
+      "realtimeFactor": 119.337,
+      "earlyEos": false,
+      "seek": null,
+      "stats": {
+        "renderCalls": 216,
+        "renderedFrames": 441000,
+        "seekCalls": 0,
+        "fastForwardSeeks": 0
+      }
+    },
+    "xm": {
+      "format": "xm",
+      "inputBytes": 98689,
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 138.24,
+      "capabilities": 127,
+      "formatId": "xm",
+      "createMs": 65.021,
+      "firstChunkMs": 0.825,
+      "audioSeconds": 10,
+      "renderMs": 39.795,
+      "realtimeFactor": 251.288,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 17.961,
+        "fastForward": false
+      },
+      "stats": {
+        "renderCalls": 235,
+        "renderedFrames": 480000,
+        "seekCalls": 1,
+        "fastForwardSeeks": 0
+      }
+    },
+    "ym": {
+      "format": "ym",
+      "inputBytes": 2524,
+      "sampleRate": 44100,
+      "channels": 2,
+      "durationSeconds": 172.8,
+      "capabilities": 115,
+      "formatId": "ym",
+      "createMs": 0.339,
+      "firstChunkMs": 0.025,
+      "audioSeconds": 10,
+      "renderMs": 3.087,
+      "realtimeFactor": 3239.391,
+      "earlyEos": false,
+      "seek": {
+        "status": 0,
+        "ms": 19.517,
+        "fastForward": true
+      },
+      "stats": {
+        "renderCalls": 1147,
+        "renderedFrames": 4251240,
+        "seekCalls": 1,
+        "fastForwardSeeks": 1
+      }
+    }
+  }
+}

@@ -7,6 +7,8 @@
 extern const char* safe_gme_open_data(const unsigned char*, int, Music_Emu**, int);
 extern const char* safe_gme_start_track(Music_Emu*, int);
 extern const char* safe_gme_track_info(Music_Emu*, gme_info_t**, int);
+extern int         safe_gme_track_count(Music_Emu*);
+extern const char* safe_gme_seek(Music_Emu*, int);
 extern void        safe_gme_free_info(gme_info_t*);
 extern const char* safe_gme_play(Music_Emu*, int, short*);
 extern void        safe_gme_delete(Music_Emu*);
@@ -18,6 +20,10 @@ typedef struct {
     short *render_buf;
     int render_buf_size;
     int duration_msec;
+    int track_count;
+    /* Scratch for the metadata API: orz_subsong_info.title points here and is
+       only valid until the next call on this handle. */
+    char title[256];
 } GMEContext;
 
 static void context_destroy(void *opaque);
@@ -29,6 +35,9 @@ static void *context_create(const char *format, const unsigned char *data, int l
 
     const char* err = safe_gme_open_data(data, len, &ctx->emu, GME_SAMPLE_RATE);
     if (err) { context_destroy(ctx); return NULL; }
+
+    ctx->track_count = safe_gme_track_count(ctx->emu);
+    if (ctx->track_count < 1) ctx->track_count = 1;
 
     // 从第一轨开始播放
     err = safe_gme_start_track(ctx->emu, 0);
@@ -82,6 +91,58 @@ static int context_render(void *opaque, float *out, int frames) {
     return frames;
 }
 
+// ── subsong / seek ──
+
+static int context_get_subsong_count(void *opaque) {
+    GMEContext *ctx = (GMEContext *)opaque;
+    return ctx && ctx->emu ? ctx->track_count : -1;
+}
+
+static int context_select_subsong(void *opaque, int subsong) {
+    GMEContext *ctx = (GMEContext *)opaque;
+    if (!ctx || !ctx->emu || subsong < 0 || subsong >= ctx->track_count) return -1;
+    if (safe_gme_start_track(ctx->emu, subsong)) return -1;
+    ctx->duration_msec = 150000;
+    gme_info_t *info = NULL;
+    if (!safe_gme_track_info(ctx->emu, &info, subsong) && info) {
+        if (info->length > 0) ctx->duration_msec = info->length;
+        else if (info->play_length > 0) ctx->duration_msec = info->play_length;
+        safe_gme_free_info(info);
+    }
+    gme_set_fade(ctx->emu, ctx->duration_msec);
+    return 0;
+}
+
+// gme_seek() only works for formats with an internal seek table (SPC, GBS…);
+// everything else returns an error and the dispatcher falls back to
+// render-forward seeking.
+static int context_seek_ms(void *opaque, int position_ms) {
+    GMEContext *ctx = (GMEContext *)opaque;
+    if (!ctx || !ctx->emu || position_ms < 0) return -1;
+    return safe_gme_seek(ctx->emu, position_ms) ? -1 : 0;
+}
+
+static int context_get_subsong_info(void *opaque, int index, orz_subsong_info *out) {
+    GMEContext *ctx = (GMEContext *)opaque;
+    if (!ctx || !ctx->emu || !out) return -1;
+    if (index < 0 || index >= ctx->track_count) return -2;
+    ctx->title[0] = '\0';
+    out->title = ctx->title;
+    out->duration_seconds = -1.0;
+    if (index == 0) out->flags |= ORZ_SUBSONG_FLAG_DEFAULT;
+    gme_info_t *info = NULL;
+    if (!safe_gme_track_info(ctx->emu, &info, index) && info) {
+        if (info->song) {
+            strncpy(ctx->title, info->song, sizeof(ctx->title) - 1u);
+            ctx->title[sizeof(ctx->title) - 1u] = '\0';
+        }
+        int msec = info->length > 0 ? info->length : info->play_length;
+        if (msec > 0) out->duration_seconds = (double)msec / 1000.0;
+        safe_gme_free_info(info);
+    }
+    return 0;
+}
+
 static void context_destroy(void *opaque) {
     GMEContext *ctx = (GMEContext *)opaque;
     if (!ctx) return;
@@ -109,5 +170,7 @@ const Decoder decoder_gme = {
     impl_render,
     impl_destroy,
     context_create, context_get_duration, context_get_sample_rate,
-    context_get_channels, context_render, context_destroy
+    context_get_channels, context_render, context_destroy,
+    context_get_subsong_count, context_select_subsong, context_seek_ms,
+    context_get_subsong_info
 };

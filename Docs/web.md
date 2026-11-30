@@ -22,6 +22,9 @@ const module = await createModule({
   locateFile: file => new URL(`@orzmusic/audio-core/wasm/${file}`, import.meta.url).href,
 });
 const decoder = createDecoder(module, bytes, 'ym');
+// ABI 1.1: decoder.info.formatId / supportsNativeSeek / supportsFastForwardSeek,
+// and decoder.subsongInfo(index) for title/duration/isDefault.
+// WASM cannot open files, so orz_decoder_create_file_v1 is native-only.
 const pcm = decoder.render(2048); // Float32Array, interleaved
 ```
 
