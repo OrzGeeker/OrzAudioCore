@@ -302,27 +302,54 @@ int main(int argc, char **argv) {
     if (render_status == 0) pcm_body(&summary);
     else printf("{\"error\": %d}", render_status);
 
-    /* Seek: use the decoder's native seek when advertised, otherwise report
-       unsupported so the runner can mark it as an expected platform difference. */
+    /* Seek: native decoders use orz_decoder_seek directly; every other format
+       reports ORZ_CAP_SEEK_FAST_FORWARD and reaches the same call through the
+       SDK's render-forward fallback. The mode field records which path ran. */
     printf(",\n  \"seek\": ");
-    if ((info.capabilities & ORZ_CAP_SEEK) && info.duration_seconds > 0.0) {
+    if ((info.capabilities & (ORZ_CAP_SEEK | ORZ_CAP_SEEK_FAST_FORWARD)) && info.duration_seconds > 0.0) {
+        const char *mode = (info.capabilities & ORZ_CAP_SEEK) ? "native" : "fastForward";
         uint64_t position = seek_ms ? seek_ms : (uint64_t)(info.duration_seconds * 500.0);
         orz_status seek_status = orz_decoder_seek(decoder, position);
         if (seek_status == ORZ_OK) {
             PcmSummary after;
             int seek_render = render_summary(decoder, channels, 1024, &after);
-            printf("{\"status\": %d, \"positionMs\": %llu, \"pcm\": ", (int)seek_status, (unsigned long long)position);
+            printf("{\"status\": %d, \"mode\": ", (int)seek_status);
+            json_string(mode);
+            printf(", \"positionMs\": %llu, \"pcm\": ", (unsigned long long)position);
             if (seek_render == 0) pcm_body(&after);
             else printf("{\"error\": %d}", seek_render);
             printf("}");
         } else {
-            printf("{\"status\": %d, \"message\": ", (int)seek_status);
+            printf("{\"status\": %d, \"mode\": ", (int)seek_status);
+            json_string(mode);
+            printf(", \"message\": ");
             json_string(orz_status_message(seek_status));
             printf("}");
         }
     } else {
         printf("{\"status\": -3, \"message\": \"format does not advertise seek\"}");
     }
+    /* Subsong metadata (ABI 1.1): titles/durations/default flags. */
+    printf(",\n  \"subsongInfo\": [");
+    {
+        uint32_t count = info.subsong_count > 4u ? 4u : info.subsong_count;
+        for (uint32_t index = 0; index < count; ++index) {
+            orz_subsong_info subsong;
+            memset(&subsong, 0, sizeof(subsong));
+            subsong.struct_size = (uint32_t)sizeof(subsong);
+            subsong.abi_version = ORZ_ABI_VERSION;
+            orz_status sub_status = orz_get_subsong_info(decoder, index, &subsong);
+            if (index) printf(",");
+            printf("{\"index\": %u, \"status\": %d", index, (int)sub_status);
+            if (sub_status == ORZ_OK) {
+                printf(", \"duration\": %.6f, \"flags\": %u, \"title\": ",
+                       subsong.duration_seconds, subsong.flags);
+                json_string(subsong.title);
+            }
+            printf("}");
+        }
+    }
+    printf("]");
     orz_decoder_destroy_v1(decoder);
 
     /* Subsongs: enumerate from separate handles so the main stream stays intact. */

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(OrzAudioCore VERSION 1.4.0 LANGUAGES C CXX)
+project(OrzAudioCore VERSION 1.5.0 LANGUAGES C CXX)
 
 set(ORZ_PROFILE "full" CACHE STRING "Decoder profile: builtin-lite, full, server")
 set_property(CACHE ORZ_PROFILE PROPERTY STRINGS builtin-lite full server)
@@ -129,6 +129,10 @@ if(ORZ_BUILD_TESTS)
     add_executable(orz_abi_consumer Tests/SDK/abi_consumer.c)
     target_link_libraries(orz_abi_consumer PRIVATE OrzAudioCore::OrzAudioCore)
     add_test(NAME orz_abi_consumer COMMAND orz_abi_consumer)
+    add_executable(orz_abi_v11 Tests/SDK/abi_v11.c)
+    target_link_libraries(orz_abi_v11 PRIVATE OrzAudioCore::OrzAudioCore)
+    add_test(NAME orz_abi_v11
+             COMMAND orz_abi_v11 ${CMAKE_CURRENT_SOURCE_DIR}/Tests/conformance/fixtures/xm)
     add_executable(orz_abi_cpp_consumer Tests/SDK/abi_consumer.cpp)
     target_link_libraries(orz_abi_cpp_consumer PRIVATE OrzAudioCore::OrzAudioCore)
     add_test(NAME orz_abi_cpp_consumer COMMAND orz_abi_cpp_consumer)

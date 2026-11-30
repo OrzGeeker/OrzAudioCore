@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sdkVersion": "1.4.0",
-  "abiVersion": "1.0",
+  "sdkVersion": "1.5.0",
+  "abiVersion": "1.1",
   "formats": [
     {
       "id": "xm",
@@ -14,7 +14,8 @@
         "server"
       ],
       "seek": true,
-      "subsong": true
+      "subsong": true,
+      "fastForwardSeek": true
     },
     {
       "id": "mod",
@@ -27,7 +28,8 @@
         "server"
       ],
       "seek": true,
-      "subsong": true
+      "subsong": true,
+      "fastForwardSeek": true
     },
     {
       "id": "it",
@@ -40,7 +42,8 @@
         "server"
       ],
       "seek": true,
-      "subsong": true
+      "subsong": true,
+      "fastForwardSeek": true
     },
     {
       "id": "s3m",
@@ -53,7 +56,8 @@
         "server"
       ],
       "seek": true,
-      "subsong": true
+      "subsong": true,
+      "fastForwardSeek": true
     },
     {
       "id": "mo3",
@@ -66,7 +70,8 @@
         "server"
       ],
       "seek": true,
-      "subsong": true
+      "subsong": true,
+      "fastForwardSeek": true
     },
     {
       "id": "mtm",
@@ -79,7 +84,8 @@
         "server"
       ],
       "seek": true,
-      "subsong": true
+      "subsong": true,
+      "fastForwardSeek": true
     },
     {
       "id": "fc13",
@@ -92,7 +98,8 @@
         "server"
       ],
       "seek": true,
-      "subsong": true
+      "subsong": true,
+      "fastForwardSeek": true
     },
     {
       "id": "fc14",
@@ -105,7 +112,8 @@
         "server"
       ],
       "seek": true,
-      "subsong": true
+      "subsong": true,
+      "fastForwardSeek": true
     },
     {
       "id": "nsf",
@@ -116,7 +124,10 @@
       "profiles": [
         "full",
         "server"
-      ]
+      ],
+      "seek": false,
+      "subsong": true,
+      "fastForwardSeek": true
     },
     {
       "id": "spc",
@@ -127,7 +138,10 @@
       "profiles": [
         "full",
         "server"
-      ]
+      ],
+      "seek": true,
+      "subsong": true,
+      "fastForwardSeek": true
     },
     {
       "id": "sid",
@@ -139,7 +153,9 @@
         "full",
         "server"
       ],
-      "durationPolicy": "180s"
+      "durationPolicy": "180s",
+      "subsong": true,
+      "fastForwardSeek": false
     },
     {
       "id": "sc68",
@@ -150,7 +166,10 @@
       "profiles": [
         "full",
         "server"
-      ]
+      ],
+      "seek": true,
+      "subsong": true,
+      "fastForwardSeek": true
     },
     {
       "id": "ym",
@@ -162,7 +181,9 @@
         "builtin-lite",
         "full",
         "server"
-      ]
+      ],
+      "subsong": false,
+      "fastForwardSeek": true
     },
     {
       "id": "sap",
@@ -173,7 +194,10 @@
       "profiles": [
         "full",
         "server"
-      ]
+      ],
+      "seek": true,
+      "subsong": true,
+      "fastForwardSeek": true
     },
     {
       "id": "ahx",
@@ -184,7 +208,9 @@
       "profiles": [
         "full",
         "server"
-      ]
+      ],
+      "subsong": false,
+      "fastForwardSeek": false
     },
     {
       "id": "thx",
@@ -195,7 +221,9 @@
       "profiles": [
         "full",
         "server"
-      ]
+      ],
+      "subsong": false,
+      "fastForwardSeek": false
     },
     {
       "id": "mid",
@@ -207,7 +235,9 @@
         "builtin-lite",
         "full",
         "server"
-      ]
+      ],
+      "subsong": false,
+      "fastForwardSeek": false
     },
     {
       "id": "v2m",
@@ -218,7 +248,9 @@
       "profiles": [
         "full",
         "server"
-      ]
+      ],
+      "subsong": false,
+      "fastForwardSeek": false
     },
     {
       "id": "bp",
@@ -230,7 +262,9 @@
         "builtin-lite",
         "full",
         "server"
-      ]
+      ],
+      "subsong": false,
+      "fastForwardSeek": true
     },
     {
       "id": "rad",
@@ -241,7 +275,9 @@
       "profiles": [
         "full",
         "server"
-      ]
+      ],
+      "subsong": false,
+      "fastForwardSeek": false
     },
     {
       "id": "d00",
@@ -252,7 +288,9 @@
       "profiles": [
         "full",
         "server"
-      ]
+      ],
+      "subsong": false,
+      "fastForwardSeek": false
     },
     {
       "id": "hsc",
@@ -263,7 +301,9 @@
       "profiles": [
         "full",
         "server"
-      ]
+      ],
+      "subsong": false,
+      "fastForwardSeek": false
     },
     {
       "id": "amd",
@@ -274,7 +314,9 @@
       "profiles": [
         "full",
         "server"
-      ]
+      ],
+      "subsong": false,
+      "fastForwardSeek": false
     }
   ]
 }

@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.5.0
+
+ABI 1.1 (backwards compatible; older struct sizes keep working).
+
+### Navigation
+
+- `orz_decoder_seek()` now clamps out-of-range targets and, for formats whose
+  library cannot seek, re-creates the decoder and renders forward. Advertised as
+  `ORZ_CAP_SEEK_FAST_FORWARD` with a per-format `fastForwardSeek` manifest flag
+  (SID, V2M, MIDI, AHX/THX and AdPlug opt out: emulation is too slow for a
+  progress bar). `orz_decoder_cancel()` aborts the fast-forward.
+- Native seek added for SAP (`ASAP_Seek`), SPC (`gme_seek`) and SC68 (index into
+  the materialized PCM).
+- `orz_get_subsong_info()` reports per-subsong `title`, `duration_seconds` and
+  `ORZ_SUBSONG_FLAG_DEFAULT`. Implemented for libopenmpt, gme (NSF/SPC), SID,
+  SAP and SC68. `stream_info.subsong_count` is now real for those formats.
+
+### Input and format detection
+
+- `orz_decoder_create_file_v1()` opens a file directly (mmap where possible,
+  read fallback) so callers no longer need the whole input in RAM. WASM returns
+  `ORZ_ERROR_UNSUPPORTED_OPERATION`.
+- `format_hint` is now a hint: unknown or rejected hints fall back to probing
+  the registry, and `stream_info.format_id` reports the format that actually
+  opened the stream.
+
+### Compatibility
+
+- `orz_stream_info.format_id` is appended after the reserved block. Callers that
+  declare the 1.0 `struct_size` keep working untouched.
+- Capability bits are derived from `decoder-manifest.json` (`seek`, `subsong`,
+  `fastForwardSeek`); `audio_engine.c` no longer hardcodes NAV/BASE caps.
+- New `orz_abi_v11` consumer test covers file creation, hint probing, subsong
+  metadata, seek clamping and struct-size compatibility.
+
 ## 1.4.0
 
 ### SDK metadata and cache namespaces

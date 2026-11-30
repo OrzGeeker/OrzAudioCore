@@ -24,8 +24,17 @@ const symbol = {
   adplug: 'decoder_adplug',
 };
 const quote = value => JSON.stringify(value);
+const capabilityExpr = format => {
+  const parts = ['BASE_CAPS'];
+  if (format.seek) parts.push('ORZ_CAP_SEEK');
+  if (format.subsong) parts.push('ORZ_CAP_SUBSONG');
+  // Render-forward seek is opt-out: some decoders emulate too slowly for a
+  // progress bar (SID, V2M, MIDI) and declare fastForwardSeek: false.
+  if (format.fastForwardSeek !== false) parts.push('ORZ_CAP_SEEK_FAST_FORWARD');
+  return parts.join(' | ');
+};
 const registry = manifest.formats.map(format => {
-  const caps = format.seek || format.subsong ? 'NAV_CAPS' : 'BASE_CAPS';
+  const caps = capabilityExpr(format);
   if (!symbol[format.decoder]) throw new Error(`No C decoder symbol for ${format.decoder}`);
   return `ENTRY(${quote(format.id)}, ${quote(format.name)}, ${quote(format.decoder)}, ${quote(format.version)}, ${quote(format.category)}, ${caps}, ${symbol[format.decoder]})`;
 }).join(',\n') + '\n';

@@ -32,6 +32,8 @@ struct SIDContext {
     unsigned long long cycle_remainder = 0;
     unsigned long long rendered_frames = 0;
     unsigned int sid_clock_hz = 985248;
+    unsigned int songs = 1;
+    unsigned int default_song = 0;
 };
 
 static void context_destroy(void *opaque);
@@ -74,8 +76,13 @@ static void *context_create(const char *format, const unsigned char *data, int l
     ctx->player->reset();
 
     const SidTuneInfo *tune_info = ctx->tune->getInfo();
-    if (tune_info && tune_info->clockSpeed() == SidTuneInfo::CLOCK_NTSC) {
-        ctx->sid_clock_hz = 1022727;
+    if (tune_info) {
+        if (tune_info->clockSpeed() == SidTuneInfo::CLOCK_NTSC) {
+            ctx->sid_clock_hz = 1022727;
+        }
+        ctx->songs = tune_info->songs() > 0 ? tune_info->songs() : 1;
+        unsigned int start = tune_info->startSong();
+        ctx->default_song = (start > 0 && start <= ctx->songs) ? start - 1u : 0u;
     }
     // PSID/RSID files do not carry a duration. Keep a documented playback
     // policy limit until a Songlengths.md5-compatible database is available.
@@ -152,6 +159,46 @@ static int context_render(void *opaque, float *out, int frames) {
     } catch (...) { return 0; }
 }
 
+// ── subsong ──
+
+static int context_get_subsong_count(void *opaque) {
+    SIDContext *ctx = (SIDContext *)opaque;
+    return ctx && ctx->tune ? (int)ctx->songs : -1;
+}
+
+// libsidplayfp has no time seek; the dispatcher's render-forward fallback
+// covers it. Song changes do require reloading the tune.
+static int context_select_subsong(void *opaque, int subsong) {
+    SIDContext *ctx = (SIDContext *)opaque;
+    if (!ctx || !ctx->tune || !ctx->player) return -1;
+    if (subsong < 0 || (unsigned int)subsong >= ctx->songs) return -1;
+    try {
+        // SidTuneInfo songs are 1-based; the ABI uses 0-based indices.
+        if (ctx->tune->selectSong((unsigned int)subsong + 1u) == 0) return -1;
+        if (!ctx->player->load(ctx->tune)) return -1;
+        ctx->player->initMixer(true);
+        ctx->player->reset();
+        ctx->pending_offset = 0;
+        ctx->pending_frames = 0;
+        ctx->rendered_frames = 0;
+        ctx->cycle_remainder = 0;
+        return 0;
+    } catch (...) { return -1; }
+}
+
+static int context_get_subsong_info(void *opaque, int index, orz_subsong_info *out) {
+    SIDContext *ctx = (SIDContext *)opaque;
+    if (!ctx || !ctx->tune || !out) return -1;
+    if (index < 0 || (unsigned int)index >= ctx->songs) return -2;
+    const SidTuneInfo *info = ctx->tune->getInfo();
+    if (!info) return -1;
+    // SID files carry title/author/released strings, not per-song titles.
+    out->title = index == 0 || info->numberOfInfoStrings() == 0 ? info->infoString(0) : NULL;
+    out->duration_seconds = -1.0;  // length is a playback policy, not metadata
+    if ((unsigned int)index == ctx->default_song) out->flags |= ORZ_SUBSONG_FLAG_DEFAULT;
+    return 0;
+}
+
 static void context_destroy(void *opaque) {
     SIDContext *ctx = (SIDContext *)opaque;
     if (!ctx) return;
@@ -180,5 +227,7 @@ extern "C" const Decoder decoder_sidplayfp = {
     impl_render,
     impl_destroy,
     context_create, context_get_duration, context_get_sample_rate,
-    context_get_channels, context_render, context_destroy
+    context_get_channels, context_render, context_destroy,
+    context_get_subsong_count, context_select_subsong, nullptr,
+    context_get_subsong_info
 };

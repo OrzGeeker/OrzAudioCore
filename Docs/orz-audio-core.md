@@ -4,11 +4,26 @@ OrzAudioCore 是 OrzMusic 下沉的跨平台解码边界。SDK 只负责格式�
 
 ## 稳定接口
 
-公共 ABI 位于 `orz_audio_core.h`，当前 ABI 为 1.0。所有公共结构都包含 `struct_size` 与 `abi_version`；调用端必须先填写这两个字段。ABI major 不一致时返回 `ORZ_ERROR_ABI_MISMATCH`。
+公共 ABI 位于 `orz_audio_core.h`，当前 ABI 为 **1.1**。所有公共结构都包含 `struct_size` 与 `abi_version`；调用端必须先填写这两个字段。ABI major 不一致时返回 `ORZ_ERROR_ABI_MISMATCH`。
 
-句柄拥有创建后仍需使用的输入字节，因此调用端在 `orz_decoder_create_memory` 返回后即可释放输入。不同句柄可以并行，同一句柄由调用端串行访问。PCM 输出为 decoder 原生采样率、interleaved float32，SDK 不做隐式重采样。
+句柄拥有创建后仍需使用的输入字节（包括用 `orz_decoder_create_file_v1` 打开的文件映射），因此调用端在创建返回后即可释放/关闭自己的输入。不同句柄可以并行，同一句柄由调用端串行访问。PCM 输出为 decoder 原生采样率、interleaved float32，SDK 不做隐式重采样。
 
-旧的 `orz_load/orz_render` 和早期 handle API 只作为一个迁移周期的兼容入口。新代码必须使用 `orz_decoder_create_memory`、`orz_decoder_get_stream_info` 和 `orz_decoder_render_f32`。
+旧的 `orz_load/orz_render` 和早期 handle API 只作为一个迁移周期的兼容入口。新代码必须使用 `orz_decoder_create_memory` / `orz_decoder_create_file_v1`、`orz_decoder_get_stream_info` 和 `orz_decoder_render_f32`。
+
+### ABI 1.1 新增能力
+
+| 入口 | 说明 |
+|---|---|
+| `orz_decoder_create_file_v1(path, hint, config, &handle)` | 直接从文件创建（内部 mmap，失败时回退整文件读）。WASM 返回 `ORZ_ERROR_UNSUPPORTED_OPERATION`。 |
+| `orz_stream_info.format_id` | 结构尾部追加字段，报告“实际打开用的格式”。`struct_size` 小于追加位置的旧调用端仍可正常工作，SDK 只写调用端声明的范围。 |
+| `orz_get_subsong_info(handle, index, &info)` | 子歌元数据：`title` / `duration_seconds` / `ORZ_SUBSONG_FLAG_DEFAULT`。标题指针在句柄下一次调用前有效。 |
+| `ORZ_CAP_SEEK_FAST_FORWARD` | 表示 `orz_decoder_seek()` 通过“重建解码器 + 渲染丢弃”模拟跳转；`ORZ_CAP_SEEK` 仍表示底层库原生 seek。 |
+| `format_hint` 变为提示 | hint 未知或解码失败时自动在 registry 内探测；实际格式写回 `stream_info.format_id`。 |
+| `orz_decoder_seek()` 语义 | 目标超过 `duration_seconds` 时钳到末尾并返回 `ORZ_OK`；不支持导航的格式返回 `ORZ_ERROR_UNSUPPORTED_OPERATION`；快进过程可被 `orz_decoder_cancel()` 打断（`ORZ_ERROR_CANCELLED`）。 |
+
+能力位现在完全由 `decoder-manifest.json` 决定（`seek` / `subsong` / `fastForwardSeek`）。`fastForwardSeek: false` 用于 SID、V2M、MIDI、AHX/THX 和 AdPlug：这些格式渲染很慢，快进几十秒不能满足进度条交互，客户端应隐藏定位控件而不是卡住主线程。
+
+子歌索引统一从 0 开始；`ORZ_SUBSONG_FLAG_DEFAULT` 由各 decoder 按文件元数据给出（SAP 的 default song、SC68 的磁盘默认音轨等），不保证是 0。
 
 ## 能力与版本
 

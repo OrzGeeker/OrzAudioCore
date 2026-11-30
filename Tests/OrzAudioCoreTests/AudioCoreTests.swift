@@ -2,7 +2,7 @@ import Testing
 @testable import OrzAudioCore
 
 @Test func exposesVersionedABIAndBuiltinFormats() {
-    #expect(AudioDecoder.abiVersion == 0x0001_0000)
+    #expect((AudioDecoder.abiVersion >> 16) == 1)  // major must stay 1; minor tracks ABI 1.x
     let formats = Set(AudioDecoder.supportedFormats.map(\.id))
     #expect(formats.isSuperset(of: ["ym", "mid", "bp"]))
     #expect(!AudioDecoder.buildInfo.isEmpty)
@@ -12,4 +12,25 @@ import Testing
     #expect(AudioDecoder.cacheNamespace == AudioDecoder.cacheFingerprint)
     #expect(!AudioDecoder.buildInfoObject.formats.isEmpty)
     #expect(Set(AudioDecoder.buildInfoObject.formats).isSubset(of: Set(AudioDecoder.supportedFormats.map(\.id))))
+}
+
+@Test func fileCreationReportsMissingPaths() {
+    // ABI 1.1 keeps the file-mapping path out of the caller; a missing file is
+    // an argument error, not a crash or a half-open handle.
+    #expect(throws: OrzAudioCoreError.self) {
+        _ = try AudioDecoder(contentsOfFile: "/nonexistent/orz-audio-core-fixture.ym", format: "ym")
+    }
+}
+
+@Test func capabilityBitsMatchManifestSemantics() {
+    // Header values for ABI 1.1: the test target does not link the C module,
+    // so keep the numbers explicit. Ranges from orz_capability.
+    let base: UInt32 = 1 << 0 | 1 << 1 | 1 << 4 | 1 << 5   // render/duration/probe/concurrent
+    let nativeSeek: UInt32 = 1 << 2
+    let fastForwardSeek: UInt32 = 1 << 6
+    #expect(base | nativeSeek | fastForwardSeek == 119)
+    // Every profile advertises render+probe+concurrency at minimum.
+    for format in AudioDecoder.supportedFormats {
+        #expect(format.capabilities & base == base)
+    }
 }

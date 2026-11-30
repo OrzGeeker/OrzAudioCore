@@ -3,9 +3,9 @@ package com.orzgeeker.audiocore
 
 object DecoderManifest {
     const val PROFILE = "full"
-    const val SDK_VERSION = "1.4.0"
-    const val ABI_VERSION = "1.0"
-    const val CACHE_NAMESPACE = "orzaudio-1.4.0-full-a107c62bbe34"
+    const val SDK_VERSION = "1.5.0"
+    const val ABI_VERSION = "1.1"
+    const val CACHE_NAMESPACE = "orzaudio-1.5.0-full-a107c62bbe34"
 
     val formats: List<DecoderFormatInfo> = listOf(
         DecoderFormatInfo("xm", "XM", "openmpt", "0.8.0", "module", true, true),
@@ -16,12 +16,12 @@ object DecoderManifest {
         DecoderFormatInfo("mtm", "MTM", "openmpt", "0.8.0", "module", true, true),
         DecoderFormatInfo("fc13", "FC 1.3", "openmpt", "0.8.0", "module", true, true),
         DecoderFormatInfo("fc14", "FC 1.4", "openmpt", "0.8.0", "module", true, true),
-        DecoderFormatInfo("nsf", "NSF", "gme", "0.6.3", "console", false, false),
-        DecoderFormatInfo("spc", "SPC", "gme", "0.6.3", "console", false, false),
-        DecoderFormatInfo("sid", "SID", "sidplayfp", "3.0.2", "console", false, false),
-        DecoderFormatInfo("sc68", "SC68", "sc68", "embedded", "console", false, false),
+        DecoderFormatInfo("nsf", "NSF", "gme", "0.6.3", "console", false, true),
+        DecoderFormatInfo("spc", "SPC", "gme", "0.6.3", "console", true, true),
+        DecoderFormatInfo("sid", "SID", "sidplayfp", "3.0.2", "console", false, true),
+        DecoderFormatInfo("sc68", "SC68", "sc68", "embedded", "console", true, true),
         DecoderFormatInfo("ym", "YM", "ym6", "1", "console", false, false),
-        DecoderFormatInfo("sap", "SAP", "asap", "embedded", "console", false, false),
+        DecoderFormatInfo("sap", "SAP", "asap", "embedded", "console", true, true),
         DecoderFormatInfo("ahx", "AHX", "ahx2play", "embedded", "console", false, false),
         DecoderFormatInfo("thx", "THX", "ahx2play", "embedded", "console", false, false),
         DecoderFormatInfo("mid", "MIDI", "midi", "1", "synth", false, false),

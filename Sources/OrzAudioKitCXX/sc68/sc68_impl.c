@@ -16,6 +16,9 @@
 #include "api68/api68.h"
 
 // ── 每个公开 handle 的物化 PCM 状态 ──
+//
+// libsc68/emu68 内部是单例状态，所以这里在拿锁时把整段输出物化成 PCM，
+// 之后所有 render/seek 都是纯内存操作（也因此 seek 是 O(1)）。
 typedef struct {
     api68_t *sc68;
     int sample_rate;
@@ -24,6 +27,16 @@ typedef struct {
     int rendered_frames;
     int max_render_frames;
     int *decoded_pcm;
+    // Input bytes stay valid for the handle lifetime (owned copy or mmap);
+    // subsong switching re-materializes from them.
+    const unsigned char *source;
+    int source_len;
+    int track;                 // 0-based subsong index (api68 uses 1-based)
+    int track_count;
+    int default_track;
+    char **titles;             // track_count entries, owned
+    unsigned int *track_ms;    // track_count entries, 0 = unknown
+    char title_scratch[256];
 } SC68Context;
 
 // libsc68/emu68 is internally singleton-based. Materialize its bounded
@@ -40,6 +53,117 @@ static void sc68_free(void *p) { free(p); }
 // ── inline replay data 注册 ──
 extern void register_players(void);
 
+static void free_metadata(SC68Context *ctx) {
+    if (ctx->titles) {
+        for (int i = 0; i < ctx->track_count; ++i) free(ctx->titles[i]);
+        free(ctx->titles);
+        ctx->titles = NULL;
+    }
+    free(ctx->track_ms);
+    ctx->track_ms = NULL;
+}
+
+static void capture_metadata(SC68Context *ctx, api68_t *api) {
+    int tracks = api68_tracks(api);
+    if (tracks < 0) tracks = 0;
+    ctx->track_count = tracks > 0 ? tracks : 1;
+    ctx->titles = (char **)calloc((size_t)ctx->track_count, sizeof(char *));
+    ctx->track_ms = (unsigned int *)calloc((size_t)ctx->track_count, sizeof(unsigned int));
+    if (!ctx->titles || !ctx->track_ms) { free_metadata(ctx); ctx->track_count = 1; return; }
+
+    ctx->default_track = 0;
+    for (int index = 0; index < ctx->track_count; ++index) {
+        api68_music_info_t info;
+        memset(&info, 0, sizeof(info));
+        if (api68_music_info(api, &info, index + 1, 0) == 0) {
+            if (info.title && info.title[0]) {
+                size_t len = strlen(info.title);
+                ctx->titles[index] = (char *)malloc(len + 1u);
+                if (ctx->titles[index]) memcpy(ctx->titles[index], info.title, len + 1u);
+            }
+            if (info.time_ms > 0 && info.time_ms < 3600000u) ctx->track_ms[index] = info.time_ms;
+        }
+    }
+    // api68_play(api, 0) selects the disk's default track; use it when known.
+    int current = api68_play(api, -1);
+    if (current > 0 && current <= ctx->track_count) ctx->default_track = current - 1;
+}
+
+// Materialize `track` (0-based) into ctx->decoded_pcm. Returns 0 on success.
+static int materialize(SC68Context *ctx, int track) {
+    lock_core();
+
+    register_players();
+
+    api68_init_t init68;
+    memset(&init68, 0, sizeof(init68));
+    init68.alloc = sc68_alloc;
+    init68.free = sc68_free;
+    init68.sampling_rate = ctx->sample_rate;
+
+    api68_t *api = api68_init(&init68);
+    if (!api) { unlock_core(); return -1; }
+
+    if (api68_verify_mem((const void *)ctx->source, ctx->source_len) < 0
+        || api68_load_mem(api, (const void *)ctx->source, ctx->source_len)) {
+        api68_shutdown(api);
+        unlock_core();
+        return -1;
+    }
+
+    if (!ctx->titles) capture_metadata(ctx, api);
+    if (track < 0 || track >= ctx->track_count) track = ctx->default_track;
+
+    // Start once so libsc68 associates the replay before music_info().
+    api68_play(api, track + 1);
+
+    // 获取时长
+    api68_music_info_t info;
+    memset(&info, 0, sizeof(info));
+    int duration = 0;
+    if (api68_music_info(api, &info, track + 1, 0) == 0 && info.time_ms > 0 && info.time_ms < 3600000u) {
+        duration = (int)info.time_ms;
+    }
+    if (duration <= 0 && ctx->track_ms && track < ctx->track_count) {
+        duration = (int)ctx->track_ms[track];
+    }
+    // Unknown/implausible metadata gets the same explicit three-minute policy
+    // as SID.
+    if (duration <= 0 || duration > 180000) duration = 180000;
+    api68_override_max_playtime(duration);
+
+    int max_frames = (int)((int64_t)duration * ctx->sample_rate / 1000);
+    int *pcm = (int *)malloc((size_t)max_frames * sizeof(int));
+    if (!pcm) {
+        api68_shutdown(api);
+        unlock_core();
+        return -1;
+    }
+    int decoded = 0;
+    while (decoded < max_frames) {
+        int count = max_frames - decoded;
+        if (count > 512) count = 512;
+        int status = api68_process(api, pcm + decoded, count);
+        if (status == API68_MIX_ERROR) break;
+        decoded += count;
+        if (status & API68_END) break;
+    }
+    api68_stop(api);
+    api68_shutdown(api);
+    unlock_core();
+
+    if (decoded <= 0) { free(pcm); return -1; }
+
+    free(ctx->decoded_pcm);
+    ctx->decoded_pcm = pcm;
+    ctx->max_render_frames = decoded;
+    ctx->duration_ms = (int)((int64_t)decoded * 1000 / ctx->sample_rate);
+    ctx->rendered_frames = 0;
+    ctx->sc68_ended = 0;
+    ctx->track = track;
+    return 0;
+}
+
 // ── Decoder 接口实现 ──
 
 static void context_destroy(void *opaque);
@@ -47,72 +171,13 @@ static void context_destroy(void *opaque);
 static void *context_create(const char *format, const unsigned char *data, int len)
 {
     (void)format;
+    if (!data || len <= 0) return NULL;
     SC68Context *ctx = (SC68Context *)calloc(1, sizeof(*ctx));
     if (!ctx) return NULL;
     ctx->sample_rate = 44100;
-    lock_core();
-
-    // 注册 inline replay modules
-    register_players();
-
-    // 初始化 API
-    api68_init_t init68;
-    memset(&init68, 0, sizeof(init68));
-    init68.alloc = sc68_alloc;
-    init68.free = sc68_free;
-    init68.sampling_rate = ctx->sample_rate;
-
-    ctx->sc68 = api68_init(&init68);
-    if (!ctx->sc68) { unlock_core(); free(ctx); return NULL; }
-
-    // 验证并加载（仅 sc68 原生格式）
-    if (api68_verify_mem((const void*)data, len) < 0
-        || api68_load_mem(ctx->sc68, (const void*)data, len)) {
-        api68_shutdown(ctx->sc68); ctx->sc68 = NULL;
-        unlock_core(); free(ctx); return NULL;
-    }
-
-    // Start once so libsc68 associates the replay before music_info().
-    api68_play(ctx->sc68, 0);
-
-    // 获取时长
-    api68_music_info_t info;
-    for (int try_track = 0; try_track >= -1 && ctx->duration_ms <= 0; try_track--) {
-        memset(&info, 0, sizeof(info));
-        int ret = api68_music_info(ctx->sc68, &info, try_track, 0);
-        if (ret == 0 && info.time_ms > 0 && info.time_ms < 3600000) {
-            ctx->duration_ms = info.time_ms;
-        }
-    }
-    // Unknown/implausible metadata gets the same explicit three-minute policy
-    // as SID. Materialization is required because this libsc68 generation has
-    // process-global emu68 state and cannot keep two live cores.
-    if (ctx->duration_ms <= 0 || ctx->duration_ms > 180000) ctx->duration_ms = 180000;
-    api68_override_max_playtime(ctx->duration_ms);
-
-    // 计算最大渲染帧数（用于 impl_render 中的硬限制）
-    ctx->max_render_frames = (int)((int64_t)ctx->duration_ms * ctx->sample_rate / 1000);
-
-    ctx->decoded_pcm = (int *)malloc((size_t)ctx->max_render_frames * sizeof(int));
-    if (!ctx->decoded_pcm) {
-        api68_shutdown(ctx->sc68); ctx->sc68 = NULL; unlock_core(); free(ctx); return NULL;
-    }
-    int decoded = 0;
-    while (decoded < ctx->max_render_frames) {
-        int count = ctx->max_render_frames - decoded;
-        if (count > 512) count = 512;
-        int status = api68_process(ctx->sc68, ctx->decoded_pcm + decoded, count);
-        if (status == API68_MIX_ERROR) break;
-        decoded += count;
-        if (status & API68_END) break;
-    }
-    api68_stop(ctx->sc68);
-    api68_shutdown(ctx->sc68);
-    ctx->sc68 = NULL;
-    unlock_core();
-    ctx->max_render_frames = decoded;
-    if (decoded <= 0) { free(ctx->decoded_pcm); free(ctx); return NULL; }
-
+    ctx->source = data;
+    ctx->source_len = len;
+    if (materialize(ctx, 0) != 0) { context_destroy(ctx); return NULL; }
     return ctx;
 }
 
@@ -162,6 +227,52 @@ static int context_render(void *opaque, float *out, int frames)
     return to_process;
 }
 
+// ── subsong / seek ──
+
+static int context_get_subsong_count(void *opaque)
+{
+    SC68Context *ctx = (SC68Context *)opaque;
+    return ctx ? (ctx->track_count > 0 ? ctx->track_count : 1) : -1;
+}
+
+static int context_select_subsong(void *opaque, int subsong)
+{
+    SC68Context *ctx = (SC68Context *)opaque;
+    if (!ctx || subsong < 0 || subsong >= ctx->track_count) return -1;
+    if (subsong == ctx->track) return 0;
+    return materialize(ctx, subsong) == 0 ? 0 : -1;
+}
+
+// The whole track is materialized, so seeking is an index update.
+static int context_seek_ms(void *opaque, int position_ms)
+{
+    SC68Context *ctx = (SC68Context *)opaque;
+    if (!ctx || !ctx->decoded_pcm || position_ms < 0) return -1;
+    int64_t frames = (int64_t)position_ms * ctx->sample_rate / 1000;
+    if (frames > ctx->max_render_frames) frames = ctx->max_render_frames;
+    ctx->rendered_frames = (int)frames;
+    ctx->sc68_ended = 0;
+    return 0;
+}
+
+static int context_get_subsong_info(void *opaque, int index, orz_subsong_info *out)
+{
+    SC68Context *ctx = (SC68Context *)opaque;
+    if (!ctx || !out) return -1;
+    if (index < 0 || index >= ctx->track_count) return -2;
+    ctx->title_scratch[0] = '\0';
+    if (ctx->titles && ctx->titles[index]) {
+        strncpy(ctx->title_scratch, ctx->titles[index], sizeof(ctx->title_scratch) - 1u);
+        ctx->title_scratch[sizeof(ctx->title_scratch) - 1u] = '\0';
+    }
+    out->title = ctx->title_scratch;
+    out->duration_seconds = ctx->track_ms && ctx->track_ms[index] > 0
+                                ? (double)ctx->track_ms[index] / 1000.0
+                                : -1.0;
+    if (index == ctx->default_track) out->flags |= ORZ_SUBSONG_FLAG_DEFAULT;
+    return 0;
+}
+
 static void context_destroy(void *opaque)
 {
     SC68Context *ctx = (SC68Context *)opaque;
@@ -171,6 +282,7 @@ static void context_destroy(void *opaque)
         api68_shutdown(ctx->sc68);
     }
     free(ctx->decoded_pcm);
+    free_metadata(ctx);
     free(ctx);
 }
 
@@ -192,5 +304,7 @@ const Decoder decoder_sc68 = {
     impl_render,
     impl_destroy,
     context_create, context_get_duration, context_get_sample_rate,
-    context_get_channels, context_render, context_destroy
+    context_get_channels, context_render, context_destroy,
+    context_get_subsong_count, context_select_subsong, context_seek_ms,
+    context_get_subsong_info
 };
