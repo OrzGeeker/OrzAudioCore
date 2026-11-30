@@ -93,6 +93,11 @@ For iOS, link the matching slice from the xcframework and add
 ./script/fetch-decoder-sources.sh
 ./script/build-ios.sh --profile full            # decoder archives + 3 slices
 ./script/package-apple-sdk.sh --profile full    # zip + checksum + Package.swift
+
+# iOS simulator consumption smoke: builds the lite xcframework, links the C API
+# and OrzAudioCoreStream against the simulator slice, runs both via simctl.
+./script/build-xcframework.sh --profile builtin-lite
+./script/smoke-apple-simulator.sh
 ./script/build-xcframework.sh --profile builtin-lite
 ```
 

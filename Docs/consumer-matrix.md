@@ -63,6 +63,11 @@ Every native artifact carries `metadata/abi-report.json` (public `ORZ_API` symbo
 plus struct layouts for that platform); `script/abi-report.mjs --check
 abi/abi-baseline.json` is a CI gate for accidental ABI breaks.
 
+CI also links the `builtin-lite` xcframework into an iOS simulator executable
+(`script/smoke-apple-simulator.sh`), compiles `OrzAudioCoreStream` against the
+same slice, and runs both through `simctl spawn` — this covers the modulemap,
+headers, static link path and the simulator runtime, not just compilation.
+
 CI also runs a ThreadSanitizer job (`sanitize-tsan`) covering two interleaved
 handles of the same format plus 12 parallel decoders, because
 `ORZ_CAP_CONCURRENT_INSTANCES` is part of the contract.

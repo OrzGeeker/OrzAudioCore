@@ -241,6 +241,17 @@ jobs:
             conformance/
             benchmarks/
 
+  apple-simulator-smoke:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build builtin-lite xcframework
+        run: ./script/build-xcframework.sh --profile builtin-lite
+      # Links the simulator slice with the C API *and* compiles the shipping
+      # OrzAudioCoreStream source against it, then runs both on a booted sim.
+      - name: Link and run on iOS simulator
+        run: ./script/smoke-apple-simulator.sh
+
   web-binding:
     runs-on: ubuntu-24.04
     steps:
