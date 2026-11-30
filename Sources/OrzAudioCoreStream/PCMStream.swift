@@ -14,7 +14,11 @@ import OrzAudioKitCXX
 import OrzAudioCore
 #endif
 import Foundation
+#if canImport(os.lock)
 import os.lock
+#elseif canImport(Glibc)
+import Glibc
+#endif
 
 public enum OrzAudioCoreStreamError: LocalizedError, Sendable {
     case status(Int32, String)
@@ -436,8 +440,12 @@ private final class Ring {
     }
 }
 
-/// Unfair lock that never blocks on the realtime path (`tryWithLock`).
+/// Lock that never blocks on the realtime path (`tryWithLock`).
+///
+/// Darwin uses `os_unfair_lock`; Linux (SwiftPM CI builds the package there)
+/// uses a static `pthread_mutex_t`, which also has a non-blocking trylock.
 private final class UnfairLock {
+#if canImport(os.lock)
     private var lock = os_unfair_lock_s()
 
     func withLock<T>(_ body: () -> T) -> T {
@@ -451,4 +459,22 @@ private final class UnfairLock {
         defer { os_unfair_lock_unlock(&lock) }
         return body()
     }
+#else
+    private var lock = pthread_mutex_t()
+
+    init() { pthread_mutex_init(&lock, nil) }
+    deinit { pthread_mutex_destroy(&lock) }
+
+    func withLock<T>(_ body: () -> T) -> T {
+        pthread_mutex_lock(&lock)
+        defer { pthread_mutex_unlock(&lock) }
+        return body()
+    }
+
+    func tryWithLock<T>(_ body: () -> T) -> T? {
+        guard pthread_mutex_trylock(&lock) == 0 else { return nil }
+        defer { pthread_mutex_unlock(&lock) }
+        return body()
+    }
+#endif
 }
