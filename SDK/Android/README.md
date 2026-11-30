@@ -5,7 +5,7 @@ Official Kotlin/JNI binding for the OrzAudioCore `full` profile (23 formats).
 ## Consume the AAR
 
 ```kotlin
-implementation("com.orzgeeker:audio-core-android:1.4.0")
+implementation("com.orzgeeker:audio-core-android:1.5.0")
 ```
 
 The AAR contains `arm64-v8a`, `armeabi-v7a` and `x86_64` builds of
@@ -16,14 +16,27 @@ need the NDK.
 ```kotlin
 val decoder = OrzAudioCore.createDecoder(bytes, "mod")
 decoder.use {
-    it.info.sampleRate / channels / durationMs
+    it.info.sampleRate / channels / durationMs / formatID
     val pcm = FloatArray(4096 * it.info.channels)
     val frames = it.renderF32(pcm, 4096)
-    it.seekMs(30_000)
+    it.seekMs(30_000)                 // needs info.supportsSeek
     it.selectSubsong(1)
     it.cancel()
 }
+
+// ABI 1.1: open a file directly (mmap, no whole-file ByteArray) and read
+// subsong metadata. `format` is optional: null lets the SDK probe the content.
+OrzAudioCore.createDecoderFromFile(file, format = null).use { decoder ->
+    val subsongs = (0 until decoder.info.subsongCount).mapNotNull(decoder::subsongInfo)
+    subsongs.firstOrNull { it.isDefault }
+}
 ```
+
+`info.supportsNativeSeek` / `info.supportsFastForwardSeek` / `info.supportsSeek` describe
+navigation in ABI 1.1. SID, V2M, MIDI, AHX/THX and AdPlug deliberately do not
+advertise fast-forward seeking (emulation is too slow), so hide the progress bar
+for those formats. `info.formatID` reports the format that actually opened the
+stream, which may differ from the hint.
 
 `OrzAudioCore.buildInfoObject` exposes `profile`, `formats`, `decoders` and
 `cacheNamespace`; `supportedFormats` intersects the generated manifest with the

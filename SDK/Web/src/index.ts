@@ -1,6 +1,10 @@
-export const ORZ_ABI_VERSION = 0x0001_0000;
+export const ORZ_ABI_VERSION = 0x0001_0001;
 export const ORZ_OK = 0;
 export const ORZ_END_OF_STREAM = 1;
+export const ORZ_CAP_SEEK = 1 << 2;
+export const ORZ_CAP_SUBSONG = 1 << 3;
+export const ORZ_CAP_SEEK_FAST_FORWARD = 1 << 6;
+export const ORZ_SUBSONG_FLAG_DEFAULT = 1;
 
 export interface EmscriptenOrzModule {
   HEAPU8: Uint8Array;
@@ -18,6 +22,7 @@ export interface EmscriptenOrzModule {
   _orz_decoder_render_f32(decoder: number, output: number, frames: number, rendered: number): number;
   _orz_decoder_seek(decoder: number, milliseconds: number | bigint): number;
   _orz_decoder_select_subsong_v1(decoder: number, subsong: number): number;
+  _orz_get_subsong_info?(decoder: number, index: number, output: number): number;
   _orz_decoder_reset(decoder: number): number;
   _orz_decoder_cancel(decoder: number): number;
   _orz_decoder_destroy_v1(decoder: number): void;
@@ -26,7 +31,33 @@ export interface EmscriptenOrzModule {
   lengthBytesUTF8(value: string): number;
 }
 
-export interface StreamInfo { sampleRate: number; channels: number; duration: number; subsongCount: number; capabilities: number }
+export interface StreamInfo {
+  sampleRate: number;
+  channels: number;
+  duration: number;
+  subsongCount: number;
+  capabilities: number;
+  /** Format that actually opened the stream (ABI 1.1); may differ from the hint. */
+  formatId: string;
+  /** Library-native seek available. */
+  supportsNativeSeek: boolean;
+  /** Seek works by re-creating the decoder and rendering forward. */
+  supportsFastForwardSeek: boolean;
+  supportsSeek: boolean;
+}
+
+/** One subsong's metadata (ABI 1.1). `title` is null when the format has no names. */
+export interface SubsongInfo {
+  index: number;
+  title: string | null;
+  /** Negative when the format cannot report it without playback. */
+  duration: number;
+  isDefault: boolean;
+}
+
+const STREAM_INFO_SIZE = 72;
+const STREAM_FORMAT_ID_OFFSET = 64;
+const SUBSONG_INFO_SIZE = 64;
 
 export interface DecoderDependency { id: string; version: string }
 
@@ -109,16 +140,24 @@ export class AudioDecoder {
   #handle: number;
   constructor(private readonly module: EmscriptenOrzModule, handle: number) {
     this.#handle = handle;
-    const pointer = module._malloc(64);
+    const pointer = module._malloc(STREAM_INFO_SIZE);
     try {
-      module.HEAPU8.fill(0, pointer, pointer + 64);
-      module.HEAPU32[pointer >>> 2] = 64;
+      module.HEAPU8.fill(0, pointer, pointer + STREAM_INFO_SIZE);
+      module.HEAPU32[pointer >>> 2] = STREAM_INFO_SIZE;
       module.HEAPU32[(pointer + 4) >>> 2] = ORZ_ABI_VERSION;
       check(module._orz_decoder_get_stream_info(handle, pointer), 'stream info');
+      const capabilities = module.HEAPU32[(pointer + 28) >>> 2];
+      const formatPointer = module.HEAPU32[(pointer + STREAM_FORMAT_ID_OFFSET) >>> 2];
+      const supportsNativeSeek = (capabilities & ORZ_CAP_SEEK) !== 0;
+      const supportsFastForwardSeek = (capabilities & ORZ_CAP_SEEK_FAST_FORWARD) !== 0;
       this.info = {
         sampleRate: module.HEAPU32[(pointer + 8) >>> 2], channels: module.HEAPU32[(pointer + 12) >>> 2],
         duration: module.HEAPF64[(pointer + 16) >>> 3], subsongCount: module.HEAPU32[(pointer + 24) >>> 2],
-        capabilities: module.HEAPU32[(pointer + 28) >>> 2]
+        capabilities,
+        formatId: formatPointer ? module.UTF8ToString(formatPointer) : '',
+        supportsNativeSeek,
+        supportsFastForwardSeek,
+        supportsSeek: supportsNativeSeek || supportsFastForwardSeek
       };
     } finally { module._free(pointer); }
   }
@@ -140,13 +179,41 @@ export class AudioDecoder {
     check(this.module._orz_decoder_seek(this.#handle, position), 'seek');
   }
   selectSubsong(index: number): void { check(this.module._orz_decoder_select_subsong_v1(this.#handle, index), 'select subsong'); }
+  /**
+   * Subsong metadata. Index 0 is not necessarily the default song: check
+   * `isDefault` (SAP/SC68 disks pick their own default track).
+   */
+  subsongInfo(index: number): SubsongInfo {
+    if (!this.#handle || index < 0) throw new OrzAudioCoreError(-1, 'subsong info');
+    const callback = this.module._orz_get_subsong_info;
+    if (typeof callback !== 'function') {
+      throw new OrzAudioCoreError(-3, 'subsong info (WASM bundle predates ABI 1.1)');
+    }
+    const pointer = this.module._malloc(SUBSONG_INFO_SIZE);
+    try {
+      this.module.HEAPU8.fill(0, pointer, pointer + SUBSONG_INFO_SIZE);
+      this.module.HEAPU32[pointer >>> 2] = SUBSONG_INFO_SIZE;
+      this.module.HEAPU32[(pointer + 4) >>> 2] = ORZ_ABI_VERSION;
+      check(callback.call(this.module, this.#handle, index, pointer), 'subsong info');
+      const titlePointer = this.module.HEAPU32[(pointer + 24) >>> 2];
+      const flags = this.module.HEAPU32[(pointer + 12) >>> 2];
+      const title = titlePointer ? this.module.UTF8ToString(titlePointer) : '';
+      return {
+        index: this.module.HEAPU32[(pointer + 8) >>> 2],
+        title: title.length ? title : null,
+        duration: this.module.HEAPF64[(pointer + 16) >>> 3],
+        isDefault: (flags & ORZ_SUBSONG_FLAG_DEFAULT) !== 0
+      };
+    } finally { this.module._free(pointer); }
+  }
   reset(): void { check(this.module._orz_decoder_reset(this.#handle), 'reset'); }
   cancel(): void { if (this.#handle) this.module._orz_decoder_cancel(this.#handle); }
   close(): void { if (this.#handle) { this.module._orz_decoder_destroy_v1(this.#handle); this.#handle = 0; } }
 }
 
 export function createDecoder(module: EmscriptenOrzModule, data: Uint8Array, format: string): AudioDecoder {
-  if (module._orz_abi_version() !== ORZ_ABI_VERSION) throw new OrzAudioCoreError(-8, 'ABI negotiation');
+  // Only the ABI major must match: 1.x adds optional fields and entry points.
+  if ((module._orz_abi_version() >>> 16) !== (ORZ_ABI_VERSION >>> 16)) throw new OrzAudioCoreError(-8, 'ABI negotiation');
   const dataPointer = module._malloc(data.length), length = module.lengthBytesUTF8(format) + 1;
   const formatPointer = module._malloc(length), outputPointer = module._malloc(4);
   try {

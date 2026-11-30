@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AudioDecoder, ORZ_ABI_VERSION, ORZ_END_OF_STREAM, OrzAudioCoreError, createDecoder } from '../dist/index.js';
+import { AudioDecoder, ORZ_ABI_VERSION, ORZ_END_OF_STREAM, ORZ_SUBSONG_FLAG_DEFAULT, OrzAudioCoreError, createDecoder } from '../dist/index.js';
 
 function mockModule(overrides = {}) {
   const buffer = new ArrayBuffer(64 * 1024);
@@ -19,7 +19,8 @@ function mockModule(overrides = {}) {
       module.HEAPU32[(output + 12) >>> 2] = 2;
       module.HEAPF64[(output + 16) >>> 3] = 12.5;
       module.HEAPU32[(output + 24) >>> 2] = 1;
-      module.HEAPU32[(output + 28) >>> 2] = 3;
+      module.HEAPU32[(output + 28) >>> 2] = (1 << 2) | (1 << 6);   // native + fast-forward seek
+      module.HEAPU32[(output + 64) >>> 2] = 1024;                  // format_id pointer
       return 0;
     },
     _orz_decoder_render_f32(_handle, output, _frames, rendered) {
@@ -31,9 +32,16 @@ function mockModule(overrides = {}) {
       return 0;
     },
     _orz_decoder_seek() { return 0; }, _orz_decoder_select_subsong_v1() { return 0; },
+    _orz_get_subsong_info(_handle, index, output) {
+      module.HEAPU32[(output + 8) >>> 2] = index;
+      module.HEAPU32[(output + 12) >>> 2] = index === 0 ? ORZ_SUBSONG_FLAG_DEFAULT : 0;
+      module.HEAPF64[(output + 16) >>> 3] = 61.5;
+      module.HEAPU32[(output + 24) >>> 2] = index === 0 ? 2048 : 0;
+      return 0;
+    },
     _orz_decoder_reset() { return 0; }, _orz_decoder_cancel() { return 0; },
     _orz_decoder_destroy_v1(handle) { destroyed.push(handle); },
-    UTF8ToString() { return ''; },
+    UTF8ToString(pointer) { return pointer === 1024 ? 'xm' : pointer === 2048 ? 'Track 1' : ''; },
     stringToUTF8(value, pointer) { new TextEncoder().encodeInto(`${value}\0`, module.HEAPU8.subarray(pointer)); },
     lengthBytesUTF8(value) { return new TextEncoder().encode(value).length; },
     ...overrides,
@@ -44,12 +52,31 @@ function mockModule(overrides = {}) {
 test('creates, describes, renders and closes an isolated decoder', () => {
   const { module, destroyed } = mockModule();
   const decoder = createDecoder(module, new Uint8Array([1, 2, 3]), 'ym');
-  assert.deepEqual(decoder.info, { sampleRate: 44100, channels: 2, duration: 12.5, subsongCount: 1, capabilities: 3 });
+  assert.deepEqual(decoder.info, {
+    sampleRate: 44100, channels: 2, duration: 12.5, subsongCount: 1, capabilities: 68,
+    formatId: 'xm', supportsNativeSeek: true, supportsFastForwardSeek: true, supportsSeek: true
+  });
   assert.deepEqual([...decoder.render(2)], [0.25, -0.25, 0.5, -0.5]);
   decoder.seek(1000); decoder.selectSubsong(0); decoder.reset(); decoder.cancel();
   decoder.close(); decoder.close();
   assert.deepEqual(destroyed, [77]);
   assert.throws(() => decoder.render(1), error => error instanceof OrzAudioCoreError && error.status === -1);
+});
+
+test('reads ABI 1.1 subsong metadata', () => {
+  const { module } = mockModule();
+  const decoder = createDecoder(module, new Uint8Array([1]), 'ym');
+  assert.deepEqual(decoder.subsongInfo(0), { index: 0, title: 'Track 1', duration: 61.5, isDefault: true });
+  assert.deepEqual(decoder.subsongInfo(1), { index: 1, title: null, duration: 61.5, isDefault: false });
+  decoder.close();
+});
+
+test('explains a WASM bundle that predates ABI 1.1', () => {
+  const { module } = mockModule({ _orz_get_subsong_info: undefined });
+  const decoder = createDecoder(module, new Uint8Array([1]), 'ym');
+  assert.throws(() => decoder.subsongInfo(0),
+    error => error instanceof OrzAudioCoreError && error.status === -3);
+  decoder.close();
 });
 
 test('returns an empty PCM block at end of stream', () => {
