@@ -1,6 +1,15 @@
 name: OrzAudioCore
 
-on: [push, pull_request]
+on:
+  push:
+    # Branch pushes go through pull_request; running both produced duplicate
+    # runs whose cancelled twin made required checks look unstable.
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   abi-lite:
@@ -237,9 +246,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-full-macos
-          path: |
-            conformance/
-            benchmarks/
+          path: conformance/
+      # Benchmarks are a separate artifact: mixing paths moved the artifact root
+      # to the repo root, which broke `download-artifact ... path: conformance`.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks-full-macos
+          path: benchmarks/
 
   apple-simulator-smoke:
     runs-on: macos-15
