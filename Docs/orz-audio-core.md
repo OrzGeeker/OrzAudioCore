@@ -64,6 +64,11 @@ swift build --product OrzAudioCore
 # TypeScript 类型检查
 cd SDK/Web && npm run build
 
+# Fuzz（默认是「同一入口 + 确定性变异 + ASan/UBSan」的可移植驱动；
+# 有 libFuzzer 运行时（Linux clang）时用 fuzz-libfuzzer 预设做覆盖率引导）
+ORZ_FUZZ_ITERS=2000 ./script/fuzz.sh 1
+ORZ_FUZZ_LIBFUZZER=1 ORZ_FUZZ_PRESET=fuzz-libfuzzer ./script/fuzz.sh 30
+
 # 性能基线（同一机器上比趋势，见 performance.md）
 node script/benchmark.mjs --binary .cmake-build/macos-arm64/orz_benchmark --seconds 10
 
@@ -72,6 +77,10 @@ cmake --preset sanitize-asan  && cmake --build --preset sanitize-asan
 ctest --test-dir .cmake-build/sanitize-asan --output-on-failure
 cmake --preset sanitize-ubsan && cmake --build --preset sanitize-ubsan
 ctest --test-dir .cmake-build/sanitize-ubsan --output-on-failure
+# ThreadSanitizer：同格式双实例交错 + 12 路并行解码（Linux 可靠；较新的 macOS 上
+# TSan 运行时在 pthread_join 会 CHECK 失败，属运行时问题）
+cmake --preset sanitize-tsan   && cmake --build --preset sanitize-tsan
+ctest --test-dir .cmake-build/sanitize-tsan --output-on-failure
 
 # 校验 manifest、npm lockfile、CMake 与发布版本一致性
 node script/check-release-readiness.mjs
@@ -116,6 +125,22 @@ Apple 发布两类制品：`OrzAudioCore-<version>-apple-builtin-lite.xcframewor
 iOS device/simulator + macOS arm64 静态 XCFramework，带 modulemap、manifest、
 build-info、SBOM、licenses 和 checksum，并附生成的 SwiftPM binaryTarget
 `Package.swift`。完整构建流程见 [apple.md](apple.md)。
+
+## Fuzz
+
+`Tests/Fuzz/fuzz_decoder.c` 的入口覆盖整条不可信输入路径：probe → create（hint 可错）
+→ stream info → render → cancel → subsong → seek（封顶 5 秒/10% 时长）→ stats → reset
+→ destroy，单次迭代有上限，不会挂住。
+
+两种构建：
+
+| 预设 | 运行时 | 用途 |
+|---|---|---|
+| `fuzz` | 内置确定性变异 + ASan/UBSan | 到处可跑（Xcode 的 clang 不带 `libclang_rt.fuzzer`） |
+| `fuzz-libfuzzer` | libFuzzer 覆盖率引导 | Linux clang / CI，`-max_total_time` |
+
+种子直接取 `Tests/conformance/fixtures` 里本 profile 的格式（builtin-lite 是 ym/mid/bp）
+加一个截断变体，不额外提交音乐文件。CI 的 `fuzz-smoke` 跑 30 秒 libFuzzer。
 
 ## ABI 兼容性报告
 

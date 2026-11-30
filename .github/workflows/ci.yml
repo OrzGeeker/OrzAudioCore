@@ -176,6 +176,31 @@ jobs:
           --out conformance/sanitizer-lite --platform sanitizer-lite
           --formats ym,mid,bp
 
+  fuzz-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node script/fetch-conformance-fixtures.mjs --format ym,mid,bp
+      # Linux clang ships libclang_rt.fuzzer; Xcode's clang does not, which is
+      # why the preset is opt-in and the portable driver is the default.
+      - name: libFuzzer (30s)
+        run: ORZ_FUZZ_LIBFUZZER=1 ORZ_FUZZ_PRESET=fuzz-libfuzzer ./script/fuzz.sh 30
+
+  tsan:
+    runs-on: ubuntu-24.04
+    env:
+      TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake --preset sanitize-tsan
+      - run: cmake --build --preset sanitize-tsan
+      # Two interleaved handles + 12 parallel decoders must stay race-free.
+      # macOS TSan is not usable here (runtime CHECK failure in pthread_join on
+      # recent macOS), so this job pins Linux.
+      - run: ctest --test-dir .cmake-build/sanitize-tsan --output-on-failure
+
   full-macos:
     runs-on: macos-15
     timeout-minutes: 90

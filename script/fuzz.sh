@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Run the libFuzzer decoder target for a bounded time.
+#
+# Usage: script/fuzz.sh [seconds] [extra fuzzer args...]
+#
+# Seeds are the committed conformance fixtures for this profile (ym/mid/bp for
+# builtin-lite) plus a truncated copy, so the fuzzer starts from parseable input
+# instead of random noise.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SECONDS_TO_RUN="${1:-60}"
+shift || true
+PRESET="${ORZ_FUZZ_PRESET:-fuzz}"
+BUILD="$ROOT/.cmake-build/$PRESET"
+BINARY="$BUILD/orz_fuzz_decoder"
+
+cmake --preset "$PRESET" >/dev/null
+cmake --build "$BUILD" --target orz_fuzz_decoder -j "$(sysctl -n hw.logicalcpu 2>/dev/null || nproc)"
+
+CORPUS="$BUILD/corpus"
+mkdir -p "$CORPUS"
+formats="$(cd "$ROOT" && node -e '
+  const m = require("./decoder-manifest.json");
+  console.log(m.formats.filter(f => f.profiles.includes("builtin-lite")).map(f => f.id).join(","));
+')"
+for format in ${formats//,/ }; do
+  directory="$ROOT/Tests/conformance/fixtures/$format"
+  [[ -d "$directory" ]] || continue
+  find "$directory" -maxdepth 1 -type f ! -name '.*' -exec cp -n {} "$CORPUS/" \;
+done
+if [[ -z "$(ls -A "$CORPUS")" ]]; then
+  echo "warning: no seed fixtures found; run script/fetch-conformance-fixtures.mjs first" >&2
+  # A single truncated seed still gets the parser past its length check.
+  head -c 64 /dev/urandom > "$CORPUS/seed.bin"
+fi
+# One truncated variant nudges the fuzzer toward error paths from the start.
+seed="$(find "$CORPUS" -type f -size +40c | head -1 || true)"
+if [[ -n "$seed" ]]; then head -c 24 "$seed" > "$CORPUS/truncated.seed"; fi
+
+echo "fuzzing $BINARY ($(find "$CORPUS" -type f | wc -l | tr -d ' ') seeds)"
+if [[ "${ORZ_FUZZ_LIBFUZZER:-0}" == "1" ]]; then
+  # Coverage-guided run: first argument is the time budget.
+  exec "$BINARY" "$CORPUS" -max_total_time="$SECONDS_TO_RUN" -print_final_stats=1 -rss_limit_mb=2048 "$@"
+else
+  # Portable driver: mutate each seed ORZ_FUZZ_ITERS times under ASan/UBSan.
+  exec "$BINARY" "$CORPUS" --iters "${ORZ_FUZZ_ITERS:-500}" "$@"
+fi

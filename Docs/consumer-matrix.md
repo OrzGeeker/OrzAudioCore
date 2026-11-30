@@ -63,6 +63,10 @@ Every native artifact carries `metadata/abi-report.json` (public `ORZ_API` symbo
 plus struct layouts for that platform); `script/abi-report.mjs --check
 abi/abi-baseline.json` is a CI gate for accidental ABI breaks.
 
+CI also runs a ThreadSanitizer job (`sanitize-tsan`) covering two interleaved
+handles of the same format plus 12 parallel decoders, because
+`ORZ_CAP_CONCURRENT_INSTANCES` is part of the contract.
+
 CI also runs the `builtin-lite` profile under AddressSanitizer and
 UndefinedBehaviorSanitizer (`sanitize-asan` / `sanitize-ubsan` presets) plus the
 `ym`/`mid`/`bp` conformance fixtures. Note: LeakSanitizer is Linux-only, so
