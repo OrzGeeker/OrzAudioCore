@@ -47,6 +47,8 @@ Before tagging a release, validate every package projection and generated file:
 ```bash
 node script/check-release-readiness.mjs
 node script/generate-decoder-manifest.mjs --check
+node script/abi-report.mjs --library .cmake-build/builtin-lite/libOrzAudioCore.a \
+  --check abi/abi-baseline.json
 node --test script/lib/manifest.test.mjs
 ```
 

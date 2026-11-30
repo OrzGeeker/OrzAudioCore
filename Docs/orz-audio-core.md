@@ -92,6 +92,8 @@ dispose { stream.close() }
 - 同一个源文件同时用于 SwiftPM 源包（C 模块 `OrzAudioKitCXX`）与 XCFramework 包
   （C 模块 `OrzAudioCore`），随 Apple 制品以 source target 形式发布；Android AAR 里对应的
   实现是 `PcmStream`，Web 对应的是 worker + AudioWorklet ring。
+- 三端共同遵守的契约（谁可以阻塞、seek 何时清空 ring、EOS/pause/close 语义、参数表）见
+  [streaming.md](streaming.md)；改这一层必须同时更新那张表。
 
 CMake 输出 `OrzAudioCore::OrzAudioCore` target，并可安装公共头文件和 CMake package。Swift 使用 `AudioDecoder`；Web 包使用 `createDecoder()`，负责 WASM 内存和句柄生命周期；Android AAR 使用 `OrzAudioCore.createDecoder()` 与 `PcmStream`。
 
@@ -105,6 +107,28 @@ Apple 发布两类制品：`OrzAudioCore-<version>-apple-builtin-lite.xcframewor
 iOS device/simulator + macOS arm64 静态 XCFramework，带 modulemap、manifest、
 build-info、SBOM、licenses 和 checksum，并附生成的 SwiftPM binaryTarget
 `Package.swift`。完整构建流程见 [apple.md](apple.md)。
+
+## ABI 兼容性报告
+
+`script/abi-report.mjs` 把公共 ABI 固化成可比较的 JSON：头文件里所有 `ORZ_API`
+声明（17 个 `orz_*` 函数）加 6 个公共结构的 `sizeof`/`alignof`/字段偏移，并校验每个
+声明符号真的在制品里导出。
+
+```bash
+# 生成报告 + 人读版
+node script/abi-report.mjs --library .cmake-build/builtin-lite/libOrzAudioCore.a \
+  --out abi/abi-report.json --markdown abi/abi-report.md
+
+# 与仓库里的基线比对（CI 门禁）
+node script/abi-report.mjs --library .cmake-build/builtin-lite/libOrzAudioCore.a \
+  --check abi/abi-baseline.json
+```
+
+门禁规则：删除符号/字段永远失败；新增符号或追加字段必须先 bump ABI minor；
+同一指针宽度下字段偏移和大小不得变化；结构不能变小。基线是
+`abi/abi-baseline.json`（生成于 builtin-lite，LP64 平台通用）；WASM（ILP32）
+只比对符号与字段顺序，不比对偏移。每个 native 制品的 `metadata/abi-report.json`
+会在 `package-sdk.sh` 里一并产出。
 
 ## 发布规则
 

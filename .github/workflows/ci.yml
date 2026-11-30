@@ -17,6 +17,8 @@ jobs:
       - run: cmake --preset builtin-lite
       - run: cmake --build --preset builtin-lite
       - run: ctest --test-dir .cmake-build/builtin-lite --output-on-failure
+      - name: ABI compatibility report
+        run: node script/abi-report.mjs --library .cmake-build/builtin-lite/libOrzAudioCore.a --check abi/abi-baseline.json
       - run: swift test
       - run: cmake --install .cmake-build/builtin-lite --prefix "$RUNNER_TEMP/orzcore"
       - run: cmake -S Tests/SDK/consumer -B "$RUNNER_TEMP/consumer" -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/orzcore"

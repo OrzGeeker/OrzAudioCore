@@ -51,6 +51,19 @@ for candidate in \
   "$ROOT/.cmake-build/$PRESET/Release/orz_artifact_probe"; do
   [[ -x "$candidate" ]] && { probe="$candidate"; break; }
 done
+# ABI surface snapshot for this platform/profile (best effort: needs nm + cc).
+abi_lib=""
+for candidate in \
+  "$STAGE/native/lib/libOrzAudioCore.a" \
+  "$STAGE/native/lib/libOrzAudioCore.so" \
+  "$STAGE/native/lib/libOrzAudioCore.dylib" \
+  "$STAGE/native/bin/OrzAudioCore.dll"; do
+  [[ -f "$candidate" ]] && { abi_lib="$candidate"; break; }
+done
+if [[ -n "$abi_lib" ]]; then
+  node "$ROOT/script/abi-report.mjs" --library "$abi_lib" --out "$STAGE/metadata/abi-report.json" \
+    || echo "warning: ABI report not generated for $platform" >&2
+fi
 if [[ -n "$probe" ]]; then
   cp "$probe" "$STAGE/bin/"
   # Windows probe needs OrzAudioCore.dll next to it for the loader.

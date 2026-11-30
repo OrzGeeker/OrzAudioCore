@@ -59,6 +59,10 @@ Counts: builtin-lite 3, full/server 23.
 
 ## Cross-platform gates
 
+Every native artifact carries `metadata/abi-report.json` (public `ORZ_API` symbols
+plus struct layouts for that platform); `script/abi-report.mjs --check
+abi/abi-baseline.json` is a CI gate for accidental ABI breaks.
+
 Every release attaches `conformance/<platform>/` JSON reports for every fixture
 in `Tests/conformance/manifest.json`. `script/compare-conformance.mjs` compares
 native, Apple and Web reports. Expected platform differences are recorded in the
