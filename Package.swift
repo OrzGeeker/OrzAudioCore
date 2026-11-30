@@ -10,6 +10,8 @@ let package = Package(
     products: [
         .library(name: "OrzAudioCore", targets: ["OrzAudioCore"]),
         .library(name: "OrzAudioCoreC", targets: ["OrzAudioKitCXX"]),
+        // Bounded-ring streaming wrapper: decode thread → PCM ring → platform sink.
+        .library(name: "OrzAudioCoreStream", targets: ["OrzAudioCoreStream"]),
     ],
     targets: [
         // SwiftPM intentionally provides the dependency-free builtin-lite
@@ -38,10 +40,22 @@ let package = Package(
             dependencies: ["OrzAudioKitCXX"],
             path: "Sources/OrzAudioKit"
         ),
+        // Uses the C ABI directly so the same source works in this SwiftPM
+        // package (OrzAudioKitCXX) and in the XCFramework package (OrzAudioCore).
+        .target(
+            name: "OrzAudioCoreStream",
+            dependencies: ["OrzAudioKitCXX"],
+            path: "Sources/OrzAudioCoreStream"
+        ),
         .testTarget(
             name: "OrzAudioCoreTests",
             dependencies: ["OrzAudioCore"],
             path: "Tests/OrzAudioCoreTests"
+        ),
+        .testTarget(
+            name: "OrzAudioCoreStreamTests",
+            dependencies: ["OrzAudioCoreStream"],
+            path: "Tests/OrzAudioCoreStreamTests"
         ),
     ]
 )

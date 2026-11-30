@@ -27,6 +27,11 @@ STAGE="$OUT/OrzAudioCore-$VERSION-apple-$PROFILE"
 rm -rf "$STAGE"
 mkdir -p "$STAGE" "$OUT"
 cp -R "$OUT/apple-$PROFILE/OrzAudioCore.xcframework" "$STAGE/"
+# The streaming wrapper is plain Swift on top of the C ABI, so it ships as a
+# source target next to the binary target instead of being baked into the
+# xcframework (that keeps it debuggable and reviewable).
+mkdir -p "$STAGE/Sources"
+cp -R "$ROOT/Sources/OrzAudioCoreStream" "$STAGE/Sources/OrzAudioCoreStream"
 "$ROOT/script/collect-licenses.sh" "$STAGE/licenses" "$PROFILE"
 cp "$ROOT/Docs/apple.md" "$STAGE/README.md"
 node "$ROOT/script/generate-release-metadata.mjs" "$STAGE" --profile "$PROFILE" --platform apple
@@ -46,12 +51,21 @@ import PackageDescription
 let package = Package(
     name: "OrzAudioCoreFull",
     platforms: [.iOS(.v15), .macOS(.v13)],
-    products: [.library(name: "OrzAudioCore", targets: ["OrzAudioCore"])],
+    products: [
+        .library(name: "OrzAudioCore", targets: ["OrzAudioCore"]),
+        // Decode thread + bounded PCM ring; the app only owns the audio sink.
+        .library(name: "OrzAudioCoreStream", targets: ["OrzAudioCoreStream"]),
+    ],
     targets: [
         .binaryTarget(
             name: "OrzAudioCore",
             url: "$REPO_URL/$ASSET",
             checksum: "$CHECKSUM"
+        ),
+        .target(
+            name: "OrzAudioCoreStream",
+            dependencies: ["OrzAudioCore"],
+            path: "Sources/OrzAudioCoreStream"
         )
     ]
 )

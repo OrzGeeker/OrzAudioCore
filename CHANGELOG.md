@@ -26,6 +26,15 @@ ABI 1.1 (backwards compatible; older struct sizes keep working).
   the registry, and `stream_info.format_id` reports the format that actually
   opened the stream.
 
+### Streaming wrapper
+
+- Added `OrzAudioCoreStream` (SwiftPM product + source target inside the Apple
+  full archive): one decode thread feeding a bounded ring, non-blocking
+  `read(into:frames:)` for realtime sinks, queued `seek`/`selectSubsong`, pause
+  that keeps buffered PCM, underrun/max-buffer diagnostics and a bounded
+  `close()`. It uses the C ABI only, so the same source compiles against
+  `OrzAudioKitCXX` and the XCFramework `OrzAudioCore` module.
+
 ### Metadata and observability
 
 - `orz_format_info.group` reports the presentation bucket

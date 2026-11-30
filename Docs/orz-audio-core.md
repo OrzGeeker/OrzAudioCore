@@ -71,6 +71,28 @@ node script/check-release-readiness.mjs
 ./script/package-sdk.sh builtin-lite
 ```
 
+## 流式封装（OrzAudioCoreStream）
+
+`PCMStream` 把「解码线程 + 有界 ring（默认 2 秒）」打包好，客户端只保留平台音频 sink：
+
+```swift
+let stream = try PCMStream.open(contentsOfFile: url.path, format: song.fileFormat)
+stream.start()
+// AVAudioSourceNode 里只做一次非阻塞读取，拿不到数据就输出静音
+let frames = sourceNodeRead { pointer, frames in stream.read(into: pointer, frames: frames) }
+// 需要定位时先看能力位，SID/V2M/MIDI/AHX/AdPlug 不提供快进 seek
+if stream.info.supportsSeek { try stream.seek(toMilliseconds: ms) }
+dispose { stream.close() }
+```
+
+- `read(into:frames:)` 不阻塞、不等待解码线程；`underrun` 计数在 `diagnostics` 里。
+- `seek` / `selectSubsong` 只入队，由解码线程在两个 chunk 之间应用并清空 ring。
+- `pause()` 只停止拉取，ring 里已有的 PCM 保留，`resume()` 立即续播。
+- 缓冲区大小、chunk 帧数、idle sleep 与 `close()` 超时都在 `Configuration` 里显式给出。
+- 同一个源文件同时用于 SwiftPM 源包（C 模块 `OrzAudioKitCXX`）与 XCFramework 包
+  （C 模块 `OrzAudioCore`），随 Apple 制品以 source target 形式发布；Android AAR 里对应的
+  实现是 `PcmStream`，Web 对应的是 worker + AudioWorklet ring。
+
 CMake 输出 `OrzAudioCore::OrzAudioCore` target，并可安装公共头文件和 CMake package。Swift 使用 `AudioDecoder`；Web 包使用 `createDecoder()`，负责 WASM 内存和句柄生命周期；Android AAR 使用 `OrzAudioCore.createDecoder()` 与 `PcmStream`。
 
 下游用 schema-v1 lockfile 固定 `version/tag/commit`、每个 profile 的

@@ -70,6 +70,7 @@ node script/compare-conformance.mjs conformance/macos-arm64 conformance/linux-x8
 
 - C/C++: CMake install package and pkg-config metadata.
 - Swift: source package and iOS XCFramework for builtin-lite; versioned full-profile macOS SDK tarball.
+  `OrzAudioCoreStream` ships a bounded-ring streaming wrapper (decode thread → PCM ring).
 - Web: `SDK/Web`, published as `@orzmusic/audio-core` with versioned WASM assets
   and the official worker/AudioWorklet bridge. Package with
   `script/package-web-sdk.sh`; see [Docs/web.md](Docs/web.md).

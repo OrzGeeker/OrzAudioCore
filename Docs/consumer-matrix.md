@@ -55,7 +55,7 @@ Counts: builtin-lite 3, full/server 23.
 | Emulated seek flag (ABI 1.1) | `ORZ_CAP_SEEK_FAST_FORWARD` | `info.supportsFastForwardSeek` | `capabilities` | exported |
 | Format group (ABI 1.1) | `orz_format_info.group` | `DecoderFormatInfo.group` | `DecoderFormatInfo.group` | `FormatInfo.group` |
 | Handle stats (ABI 1.1) | `orz_decoder_get_stats()` | `stats()` | `stats()` | `stats()` |
-| Streaming bridge | — | app-owned | `PcmStream` | `worker` + `worklet` |
+| Streaming bridge | — | `PCMStream` (OrzAudioCoreStream) | `PcmStream` | `worker` + `worklet` |
 
 ## Cross-platform gates
 

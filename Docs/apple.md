@@ -25,6 +25,11 @@ licenses/*
 README.md
 ```
 
+The release archive also contains `Sources/OrzAudioCoreStream` and the generated
+`Package.swift` declares an `OrzAudioCoreStream` library (decode thread + bounded
+PCM ring, see `Docs/orz-audio-core.md`). It depends on the binary target and is
+plain Swift, so consumers can debug it without rebuilding the xcframework.
+
 Every slice contains `Headers/orz_audio_core.h` and `Headers/module.modulemap`,
 so SwiftPM and CMake consumers can `import OrzAudioCore` without editing
 search paths. The zip root contains the xcframework plus metadata/licenses;
