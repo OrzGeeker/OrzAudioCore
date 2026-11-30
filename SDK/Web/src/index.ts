@@ -25,6 +25,7 @@ export interface EmscriptenOrzModule {
   _orz_get_subsong_info?(decoder: number, index: number, output: number): number;
   _orz_decoder_reset(decoder: number): number;
   _orz_decoder_cancel(decoder: number): number;
+  _orz_decoder_get_stats(decoder: number, output: number): number;
   _orz_decoder_destroy_v1(decoder: number): void;
   UTF8ToString(pointer: number): string;
   stringToUTF8(value: string, pointer: number, capacity: number): void;
@@ -78,10 +79,25 @@ export interface FormatInfo {
   decoderID: string;
   decoderVersion: string;
   category: string;
+  /** Presentation bucket from the SDK manifest (ABI 1.1). */
+  group: string;
   capabilities: number;
 }
 
-const FORMAT_INFO_SIZE = 56;
+/** Per-handle counters (ABI 1.1) for pressure tests and performance baselines. */
+export interface DecoderStats {
+  renderCalls: number;
+  renderedFrames: number;
+  seekCalls: number;
+  fastForwardSeeks: number;
+  subsongSelects: number;
+  endOfStreamCount: number;
+  inputBytes: number;
+}
+
+// wasm32 layout: pointers are 4 bytes, uint64 fields align to 8.
+const FORMAT_INFO_SIZE = 64;
+const FORMAT_INFO_GROUP_OFFSET = 56;
 
 /** Parse the stable `orz_build_info()` JSON returned by the WASM module. */
 export function buildInfo(module: EmscriptenOrzModule): BuildInfo {
@@ -124,6 +140,7 @@ export function supportedFormats(module: EmscriptenOrzModule): FormatInfo[] {
       output.push({
         id: string(8), displayName: string(12), decoderID: string(16),
         decoderVersion: string(20), category: string(24),
+        group: string(FORMAT_INFO_GROUP_OFFSET),
         capabilities: module.HEAPU32[(pointer + 28) >>> 2]
       });
     }
@@ -207,6 +224,27 @@ export class AudioDecoder {
     } finally { this.module._free(pointer); }
   }
   reset(): void { check(this.module._orz_decoder_reset(this.#handle), 'reset'); }
+  /** Snapshot of this handle's counters (ABI 1.1). */
+  stats(): DecoderStats {
+    if (!this.#handle) throw new OrzAudioCoreError(-1, 'stats');
+    const pointer = this.module._malloc(96);
+    try {
+      this.module.HEAPU8.fill(0, pointer, pointer + 96);
+      this.module.HEAPU32[pointer >>> 2] = 96;
+      this.module.HEAPU32[(pointer + 4) >>> 2] = ORZ_ABI_VERSION;
+      check(this.module._orz_decoder_get_stats(this.#handle, pointer), 'stats');
+      const u64 = (offset: number): number => {
+        const low = this.module.HEAPU32[(pointer + offset) >>> 2];
+        const high = this.module.HEAPU32[(pointer + offset + 4) >>> 2];
+        return high * 0x1_0000_0000 + low;
+      };
+      return {
+        renderCalls: u64(8), renderedFrames: u64(16), seekCalls: u64(24),
+        fastForwardSeeks: u64(32), subsongSelects: u64(40),
+        endOfStreamCount: u64(48), inputBytes: u64(56)
+      };
+    } finally { this.module._free(pointer); }
+  }
   cancel(): void { if (this.#handle) this.module._orz_decoder_cancel(this.#handle); }
   close(): void { if (this.#handle) { this.module._orz_decoder_destroy_v1(this.#handle); this.#handle = 0; } }
 }

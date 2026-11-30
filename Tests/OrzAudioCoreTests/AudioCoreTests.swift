@@ -22,6 +22,15 @@ import Testing
     }
 }
 
+@Test func formatGroupsComeFromTheManifest() {
+    let groups = Set(AudioDecoder.supportedFormats.map(\.group))
+    #expect(!groups.contains(""))
+    #expect(groups.isSubset(of: ["modules", "retro", "synth", "standard", "other"]))
+    // builtin-lite: YM is a retro console format, MIDI/BP are synths.
+    #expect(AudioDecoder.supportedFormats.first { $0.id == "ym" }?.group == "retro")
+    #expect(AudioDecoder.supportedFormats.first { $0.id == "mid" }?.group == "synth")
+}
+
 @Test func capabilityBitsMatchManifestSemantics() {
     // Header values for ABI 1.1: the test target does not link the C module,
     // so keep the numbers explicit. Ranges from orz_capability.

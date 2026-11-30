@@ -38,6 +38,10 @@ advertise fast-forward seeking (emulation is too slow), so hide the progress bar
 for those formats. `info.formatID` reports the format that actually opened the
 stream, which may differ from the hint.
 
+`AudioDecoder.stats()` returns the ABI 1.1 counters (render calls/frames, seeks,
+fast-forward seeks, subsong selects, EOS, input bytes) for pressure tests.
+`DecoderFormatInfo.group` carries the manifest presentation bucket.
+
 `OrzAudioCore.buildInfoObject` exposes `profile`, `formats`, `decoders` and
 `cacheNamespace`; `supportedFormats` intersects the generated manifest with the
 runtime binary. `PcmStream` is the streaming API for `AudioTrack`; `decodeToWav`

@@ -115,6 +115,7 @@ test('parses build info and runtime formats from the binary', async () => {
     _orz_get_format_info(_index, output) {
       const put = (offset, value) => { strings[300 + offset] = value; module.HEAPU32[(output + offset) >>> 2] = 300 + offset; };
       put(8, 'ym'); put(12, 'YM'); put(16, 'ym6'); put(20, '1'); put(24, 'console');
+      put(56, 'retro');
       module.HEAPU32[(output + 28) >>> 2] = 3;
       return 0;
     },
@@ -123,7 +124,27 @@ test('parses build info and runtime formats from the binary', async () => {
   assert.equal(buildInfo(module).profile, 'builtin-lite');
   assert.equal(buildInfo(module).cacheNamespace, 'orzaudio-1.4.0-builtin-lite-abc');
   assert.deepEqual(buildInfo(module).formats, ['ym', 'mid', 'bp']);
-  assert.deepEqual(supportedFormats(module), [{id: 'ym', displayName: 'YM', decoderID: 'ym6', decoderVersion: '1', category: 'console', capabilities: 3}]);
+  assert.deepEqual(supportedFormats(module), [{id: 'ym', displayName: 'YM', decoderID: 'ym6', decoderVersion: '1', category: 'console', group: 'retro', capabilities: 3}]);
+});
+
+test('reads ABI 1.1 decoder stats', () => {
+  const { module } = mockModule({
+    _orz_decoder_get_stats(_handle, output) {
+      // wasm32: seven uint64 counters start at offset 8.
+      const put = (offset, value) => {
+        module.HEAPU32[(output + offset) >>> 2] = value >>> 0;
+        module.HEAPU32[(output + offset + 4) >>> 2] = Math.floor(value / 0x1_0000_0000);
+      };
+      put(8, 5); put(16, 9216); put(24, 1); put(32, 0); put(40, 0); put(48, 0); put(56, 90962);
+      return 0;
+    },
+  });
+  const decoder = createDecoder(module, new Uint8Array([1]), 'mod');
+  assert.deepEqual(decoder.stats(), {
+    renderCalls: 5, renderedFrames: 9216, seekCalls: 1, fastForwardSeeks: 0,
+    subsongSelects: 0, endOfStreamCount: 0, inputBytes: 90962
+  });
+  decoder.close();
 });
 
 test('protocol helpers keep the ring-buffer accounting in sync', async () => {

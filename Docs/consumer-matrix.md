@@ -53,6 +53,8 @@ Counts: builtin-lite 3, full/server 23.
 | Stream format (ABI 1.1) | `orz_stream_info.format_id` | `info.formatID` | `capabilities` pending | exported |
 | Subsong metadata (ABI 1.1) | `orz_get_subsong_info()` | `subsongInfo(_:)` | AAR binding pending | exported, wrapper pending |
 | Emulated seek flag (ABI 1.1) | `ORZ_CAP_SEEK_FAST_FORWARD` | `info.supportsFastForwardSeek` | `capabilities` | exported |
+| Format group (ABI 1.1) | `orz_format_info.group` | `DecoderFormatInfo.group` | `DecoderFormatInfo.group` | `FormatInfo.group` |
+| Handle stats (ABI 1.1) | `orz_decoder_get_stats()` | `stats()` | `stats()` | `stats()` |
 | Streaming bridge | — | app-owned | `PcmStream` | `worker` + `worklet` |
 
 ## Cross-platform gates

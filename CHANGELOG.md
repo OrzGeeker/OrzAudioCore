@@ -26,6 +26,16 @@ ABI 1.1 (backwards compatible; older struct sizes keep working).
   the registry, and `stream_info.format_id` reports the format that actually
   opened the stream.
 
+### Metadata and observability
+
+- `orz_format_info.group` reports the presentation bucket
+  (`modules`/`retro`/`synth`/`standard`/`other`) straight from
+  `decoder-manifest.json`, so clients no longer re-derive it from `category`.
+- `orz_decoder_get_stats()` exposes per-handle counters (render calls, rendered
+  frames, seek calls, fast-forward seeks, subsong selects, EOS hits, input
+  bytes) for pressure tests and performance baselines; conformance now records
+  them and the Swift/Kotlin/TypeScript bindings surface them.
+
 ### Compatibility
 
 - `orz_stream_info.format_id` is appended after the reserved block. Callers that

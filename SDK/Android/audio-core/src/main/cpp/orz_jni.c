@@ -349,3 +349,33 @@ Java_com_orzgeeker_audiocore_OrzAudioCore_nativeSubsongTitle(
     if (!subsong.title || !subsong.title[0]) return NULL;
     return (*env)->NewStringUTF(env, subsong.title);
 }
+
+/* Returns [renderCalls, renderedFrames, seekCalls, fastForwardSeeks,
+   subsongSelects, endOfStream, inputBytes]; null when unavailable. */
+JNIEXPORT jlongArray JNICALL
+Java_com_orzgeeker_audiocore_OrzAudioCore_nativeStats(
+        JNIEnv *env, jobject thiz, jlong j_handle) {
+    (void)thiz;
+    OrzDecoderHandle *handle = as_handle(j_handle);
+    if (!handle) return NULL;
+
+    orz_decoder_stats stats;
+    memset(&stats, 0, sizeof(stats));
+    stats.struct_size = (uint32_t)sizeof(stats);
+    stats.abi_version = ORZ_ABI_VERSION;
+    if (orz_decoder_get_stats(handle, &stats) != ORZ_OK) return NULL;
+
+    jlong values[7];
+    values[0] = (jlong)stats.render_calls;
+    values[1] = (jlong)stats.rendered_frames;
+    values[2] = (jlong)stats.seek_calls;
+    values[3] = (jlong)stats.seek_fast_forward_calls;
+    values[4] = (jlong)stats.subsong_selects;
+    values[5] = (jlong)stats.end_of_stream_count;
+    values[6] = (jlong)stats.input_bytes;
+
+    jlongArray out = (*env)->NewLongArray(env, 7);
+    if (!out) return NULL;
+    (*env)->SetLongArrayRegion(env, out, 0, 7, values);
+    return out;
+}

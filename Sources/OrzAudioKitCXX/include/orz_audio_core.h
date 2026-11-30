@@ -104,7 +104,27 @@ typedef struct orz_format_info {
     uint32_t capabilities;
     uint32_t platform_flags;
     uint64_t reserved[2];
+    /* ABI 1.1: presentation bucket (`modules` / `retro` / `synth` /
+       `standard` / `other`) so clients stop re-deriving it from `category`.
+       Only written when the caller's struct_size covers this field. */
+    const char *group;
 } orz_format_info;
+
+/* Per-handle counters for cross-platform pressure testing and baselines.
+   Frames are decoder output frames (not bytes); `input_bytes` is the input the
+   handle is decoding from. */
+typedef struct orz_decoder_stats {
+    uint32_t struct_size;
+    uint32_t abi_version;
+    uint64_t render_calls;
+    uint64_t rendered_frames;
+    uint64_t seek_calls;
+    uint64_t seek_fast_forward_calls;
+    uint64_t subsong_selects;
+    uint64_t end_of_stream_count;
+    uint64_t input_bytes;
+    uint64_t reserved[4];
+} orz_decoder_stats;
 
 typedef struct orz_probe_result {
     uint32_t struct_size;
@@ -141,6 +161,8 @@ ORZ_API orz_status orz_decoder_get_stream_info(const OrzDecoderHandle *decoder,
    ORZ_ERROR_UNSUPPORTED_OPERATION when the format has no subsong concept. */
 ORZ_API orz_status orz_get_subsong_info(const OrzDecoderHandle *decoder, uint32_t index,
                                         orz_subsong_info *out_info);
+ORZ_API orz_status orz_decoder_get_stats(const OrzDecoderHandle *decoder,
+                                         orz_decoder_stats *out_stats);
 ORZ_API orz_status orz_decoder_render_f32(OrzDecoderHandle *decoder, float *output,
                                           uint32_t requested_frames,
                                           uint32_t *out_rendered_frames);

@@ -34,7 +34,21 @@ public struct DecoderFormatInfo: Sendable, Equatable {
     public let decoderID: String
     public let decoderVersion: String
     public let category: String
+    /// Presentation bucket from the SDK manifest: `modules` / `retro` /
+    /// `synth` / `standard` / `other` (ABI 1.1).
+    public let group: String
     public let capabilities: UInt32
+}
+
+/// Per-handle counters (ABI 1.1) for pressure tests and performance baselines.
+public struct DecoderStats: Sendable, Equatable {
+    public let renderCalls: UInt64
+    public let renderedFrames: UInt64
+    public let seekCalls: UInt64
+    public let fastForwardSeeks: UInt64
+    public let subsongSelects: UInt64
+    public let endOfStreamCount: UInt64
+    public let inputBytes: UInt64
 }
 
 public enum OrzAudioCoreError: Error, Sendable, CustomStringConvertible {
@@ -115,7 +129,9 @@ public final class AudioDecoder: @unchecked Sendable {
                   let category = value.category else { return nil }
             return DecoderFormatInfo(id: String(cString: id), displayName: String(cString: name),
                                      decoderID: String(cString: decoder), decoderVersion: String(cString: version),
-                                     category: String(cString: category), capabilities: value.capabilities)
+                                     category: String(cString: category),
+                                     group: value.group.map { String(cString: $0) } ?? "",
+                                     capabilities: value.capabilities)
         }
     }
 
@@ -243,6 +259,23 @@ public final class AudioDecoder: @unchecked Sendable {
                 duration: value.duration_seconds,
                 isDefault: value.flags & UInt32(ORZ_SUBSONG_FLAG_DEFAULT) != 0
             )
+        }
+    }
+
+    /// Snapshot of this handle's counters (ABI 1.1).
+    public func stats() throws -> DecoderStats {
+        try lock.withLock {
+            guard let handle else {
+                throw OrzAudioCoreError.status(Int32(ORZ_ERROR_INVALID_ARGUMENT.rawValue), "decoder is closed")
+            }
+            var value = orz_decoder_stats()
+            value.struct_size = UInt32(MemoryLayout<orz_decoder_stats>.size)
+            value.abi_version = orz_abi_version()
+            try Self.check(orz_decoder_get_stats(handle, &value))
+            return DecoderStats(renderCalls: value.render_calls, renderedFrames: value.rendered_frames,
+                                seekCalls: value.seek_calls, fastForwardSeeks: value.seek_fast_forward_calls,
+                                subsongSelects: value.subsong_selects, endOfStreamCount: value.end_of_stream_count,
+                                inputBytes: value.input_bytes)
         }
     }
 

@@ -17,6 +17,8 @@ OrzAudioCore 是 OrzMusic 下沉的跨平台解码边界。SDK 只负责格式�
 | `orz_decoder_create_file_v1(path, hint, config, &handle)` | 直接从文件创建（内部 mmap，失败时回退整文件读）。WASM 返回 `ORZ_ERROR_UNSUPPORTED_OPERATION`。 |
 | `orz_stream_info.format_id` | 结构尾部追加字段，报告“实际打开用的格式”。`struct_size` 小于追加位置的旧调用端仍可正常工作，SDK 只写调用端声明的范围。 |
 | `orz_get_subsong_info(handle, index, &info)` | 子歌元数据：`title` / `duration_seconds` / `ORZ_SUBSONG_FLAG_DEFAULT`。标题指针在句柄下一次调用前有效。 |
+| `orz_format_info.group` | 结构尾部追加字段：`modules` / `retro` / `synth` / `standard` / `other`。展示分组只在 manifest 维护，客户端不要再从 `category` 推导。 |
+| `orz_decoder_get_stats(handle, &stats)` | 每句柄计数器：`render_calls` / `rendered_frames` / `seek_calls` / `seek_fast_forward_calls` / `subsong_selects` / `end_of_stream_count` / `input_bytes`，供压测与性能基线跨端对比。 |
 | `ORZ_CAP_SEEK_FAST_FORWARD` | 表示 `orz_decoder_seek()` 通过“重建解码器 + 渲染丢弃”模拟跳转；`ORZ_CAP_SEEK` 仍表示底层库原生 seek。 |
 | `format_hint` 变为提示 | hint 未知或解码失败时自动在 registry 内探测；实际格式写回 `stream_info.format_id`。 |
 | `orz_decoder_seek()` 语义 | 目标超过 `duration_seconds` 时钳到末尾并返回 `ORZ_OK`；不支持导航的格式返回 `ORZ_ERROR_UNSUPPORTED_OPERATION`；快进过程可被 `orz_decoder_cancel()` 打断（`ORZ_ERROR_CANCELLED`）。 |

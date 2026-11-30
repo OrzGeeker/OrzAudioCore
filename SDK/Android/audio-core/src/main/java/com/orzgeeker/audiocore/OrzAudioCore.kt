@@ -47,6 +47,8 @@ data class DecoderFormatInfo(
     val decoderID: String,
     val decoderVersion: String,
     val category: String,
+    /** Presentation bucket from the manifest: modules / retro / synth / other. */
+    val group: String,
     val seek: Boolean,
     val subsong: Boolean,
     /** Render-forward seek is practical for this format (ABI 1.1). */
@@ -57,6 +59,17 @@ data class DecoderFormatInfo(
             (if (subsong) 1 shl 3 else 0) or
             (if (fastForwardSeek) 1 shl 6 else 0)
 }
+
+/** Per-handle counters (ABI 1.1) for pressure tests and performance baselines. */
+data class DecoderStats(
+    val renderCalls: Long,
+    val renderedFrames: Long,
+    val seekCalls: Long,
+    val fastForwardSeeks: Long,
+    val subsongSelects: Long,
+    val endOfStreamCount: Long,
+    val inputBytes: Long
+)
 
 data class ProbeResult(val format: String, val confidence: Int)
 
@@ -239,6 +252,7 @@ object OrzAudioCore {
     external fun nativeStreamFormatId(handle: Long): String?
     external fun nativeSubsongInfo(handle: Long, index: Int): LongArray?
     external fun nativeSubsongTitle(handle: Long, index: Int): String?
+    external fun nativeStats(handle: Long): LongArray?
     external fun nativeStreamInfo(handle: Long): LongArray?
     external fun nativeRenderF32(handle: Long, out: FloatArray, frames: Int): Int
     external fun nativeSeek(handle: Long, positionMs: Long): Int
@@ -315,6 +329,23 @@ class AudioDecoder internal constructor(private var handle: Long) : Closeable {
             title = OrzAudioCore.nativeSubsongTitle(current, index),
             durationMs = values[1],
             isDefault = (values[2].toInt() and SUBSONG_FLAG_DEFAULT) != 0
+        )
+    }
+
+    /** Snapshot of this handle's counters (ABI 1.1). */
+    fun stats(): DecoderStats? {
+        val current = handle
+        if (current == 0L) return null
+        val values = OrzAudioCore.nativeStats(current) ?: return null
+        if (values.size < 7) return null
+        return DecoderStats(
+            renderCalls = values[0],
+            renderedFrames = values[1],
+            seekCalls = values[2],
+            fastForwardSeeks = values[3],
+            subsongSelects = values[4],
+            endOfStreamCount = values[5],
+            inputBytes = values[6]
         )
     }
 

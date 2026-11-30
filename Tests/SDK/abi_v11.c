@@ -82,6 +82,7 @@ int main(int argc, char **argv) {
     assert(info.sample_rate > 0 && info.channels > 0);
     assert(info.format_id != NULL && strcmp(info.format_id, "xm") == 0);
     assert(info.capabilities & ORZ_CAP_SEEK_FAST_FORWARD);
+    assert(info.group != NULL && strcmp(info.group, "modules") == 0);
 
     /* Older callers declare the pre-1.1 struct_size and must keep working. */
     {
@@ -95,6 +96,16 @@ int main(int argc, char **argv) {
         assert(legacy->channels == info.channels);
         /* Bytes past the declared struct must be untouched. */
         assert(storage[offsetof(orz_stream_info, format_id)] == 0xAA);
+
+        /* Format info has the same append-only rule for `group`. */
+        unsigned char format_storage[sizeof(orz_format_info) + 32];
+        memset(format_storage, 0xAA, sizeof(format_storage));
+        orz_format_info *legacy_format = (orz_format_info *)format_storage;
+        legacy_format->struct_size = (uint32_t)offsetof(orz_format_info, group);
+        legacy_format->abi_version = ORZ_ABI_VERSION;
+        assert(orz_get_format_info(0, legacy_format) == ORZ_OK);
+        assert(legacy_format->capabilities != 0);
+        assert(format_storage[offsetof(orz_format_info, group)] == 0xAA);
     }
 
     float pcm[2 * 64];
@@ -105,6 +116,19 @@ int main(int argc, char **argv) {
     /* Native seek on libopenmpt, plus out-of-range clamping. */
     assert(orz_decoder_seek(handle, 0) == ORZ_OK);
     assert(orz_decoder_seek(handle, (uint64_t)(info.duration_seconds * 1000.0) + 60000u) == ORZ_OK);
+
+    /* Per-handle counters (ABI 1.1). */
+    {
+        orz_decoder_stats stats;
+        memset(&stats, 0, sizeof(stats));
+        stats.struct_size = (uint32_t)sizeof(stats);
+        stats.abi_version = ORZ_ABI_VERSION;
+        assert(orz_decoder_get_stats(handle, &stats) == ORZ_OK);
+        assert(stats.render_calls == 1);
+        assert(stats.rendered_frames == rendered);
+        assert(stats.input_bytes > 0);
+        assert(stats.seek_calls == 2);
+    }
 
     /* Subsong metadata: index 0 exists, out-of-range is rejected. */
     orz_subsong_info subsong;

@@ -61,6 +61,15 @@ struct OrzDecoderHandle {
     char format[16];
     uint32_t selected_subsong;
     atomic_int cancelled;
+    // ABI 1.1 stats. Calls on one handle are serialized by contract, so plain
+    // counters are enough; `cancel` runs cross-thread but never touches them.
+    uint64_t stat_render_calls;
+    uint64_t stat_rendered_frames;
+    uint64_t stat_seek_calls;
+    uint64_t stat_fast_forward_seeks;
+    uint64_t stat_subsong_selects;
+    uint64_t stat_end_of_stream;
+    uint64_t stat_input_bytes;
 };
 
 static OrzDecoderHandle *active = NULL;
@@ -416,12 +425,14 @@ static uint32_t effective_capabilities(const OrzDecoderDescriptor *entry) {
 
 orz_status orz_get_format_info(uint32_t index, orz_format_info *out_info) {
     if (!out_info) return ORZ_ERROR_INVALID_ARGUMENT;
-    if (!valid_struct(out_info->struct_size, out_info->abi_version, sizeof(*out_info)))
+    // `group` was appended in ABI 1.1: older callers declare a smaller struct.
+    if (out_info->struct_size < (uint32_t)offsetof(orz_format_info, group) ||
+        (out_info->abi_version >> 16u) != ORZ_ABI_VERSION_MAJOR)
         return ORZ_ERROR_ABI_MISMATCH;
     const OrzDecoderDescriptor *entry = orz_registry_at(index);
     if (!entry) return ORZ_ERROR_INVALID_ARGUMENT;
     uint32_t size = out_info->struct_size;
-    memset(out_info, 0, sizeof(*out_info));
+    memset(out_info, 0, bounded_size(size, sizeof(*out_info)));
     out_info->struct_size = size;
     out_info->abi_version = ORZ_ABI_VERSION;
     out_info->format_id = entry->format_id;
@@ -431,6 +442,7 @@ orz_status orz_get_format_info(uint32_t index, orz_format_info *out_info) {
     out_info->category = entry->category;
     out_info->capabilities = effective_capabilities(entry);
     out_info->platform_flags = entry->platform_flags;
+    if (ORZ_FIELD_FITS(size, orz_format_info, group)) out_info->group = entry->group;
     return ORZ_OK;
 }
 
@@ -465,6 +477,7 @@ orz_status orz_decoder_create_memory(const uint8_t *data, size_t size, const cha
     handle->owned_size = size;
     handle->source_data = copy;
     handle->source_size = size;
+    handle->stat_input_bytes = (uint64_t)size;
     if (subsong > 0) {
         if (orz_decoder_select_subsong(handle, (int)subsong) != 0) {
             orz_decoder_destroy(handle);
@@ -511,6 +524,7 @@ orz_status orz_decoder_create_file_v1(const char *path, const char *format_hint,
     handle->file_input = input;
     handle->source_data = (const unsigned char *)input->base;
     handle->source_size = size;
+    handle->stat_input_bytes = (uint64_t)size;
     if (subsong > 0) {
         if (orz_decoder_select_subsong(handle, (int)subsong) != 0) {
             orz_decoder_destroy(handle);
@@ -590,7 +604,13 @@ orz_status orz_decoder_render_f32(OrzDecoderHandle *decoder, float *output,
     if (atomic_load(&decoder->cancelled)) return ORZ_ERROR_CANCELLED;
     if (rendered < 0) return ORZ_ERROR_INTERNAL;
     *out_rendered_frames = (uint32_t)rendered;
-    return rendered == 0 ? ORZ_END_OF_STREAM : ORZ_OK;
+    decoder->stat_render_calls += 1u;
+    decoder->stat_rendered_frames += (uint64_t)rendered;
+    if (rendered == 0) {
+        decoder->stat_end_of_stream += 1u;
+        return ORZ_END_OF_STREAM;
+    }
+    return ORZ_OK;
 }
 
 orz_status orz_decoder_reset(OrzDecoderHandle *decoder) {
@@ -657,8 +677,10 @@ orz_status orz_decoder_seek(OrzDecoderHandle *decoder, uint64_t position_ms) {
         if (target > max_ms) target = max_ms;
     }
 
+    decoder->stat_seek_calls += 1u;
     if (decoder->decoder->context_seek_ms && orz_decoder_seek_ms(decoder, (int)target) == 0)
         return ORZ_OK;
+    decoder->stat_fast_forward_seeks += 1u;
     return seek_fast_forward(decoder, target);
 }
 
@@ -667,6 +689,7 @@ orz_status orz_decoder_select_subsong_v1(OrzDecoderHandle *decoder, uint32_t sub
     if (!decoder->decoder->context_select_subsong) return ORZ_ERROR_UNSUPPORTED_OPERATION;
     if (orz_decoder_select_subsong(decoder, (int)subsong) != 0) return ORZ_ERROR_INVALID_ARGUMENT;
     decoder->selected_subsong = subsong;
+    decoder->stat_subsong_selects += 1u;
     return ORZ_OK;
 }
 
@@ -703,6 +726,24 @@ orz_status orz_get_subsong_info(const OrzDecoderHandle *decoder, uint32_t index,
         }
     }
     if (index == 0) out_info->flags |= ORZ_SUBSONG_FLAG_DEFAULT;
+    return ORZ_OK;
+}
+
+orz_status orz_decoder_get_stats(const OrzDecoderHandle *decoder, orz_decoder_stats *out_stats) {
+    if (!decoder || !out_stats) return ORZ_ERROR_INVALID_ARGUMENT;
+    if (!valid_struct(out_stats->struct_size, out_stats->abi_version, sizeof(*out_stats)))
+        return ORZ_ERROR_ABI_MISMATCH;
+    uint32_t declared = out_stats->struct_size;
+    memset(out_stats, 0, bounded_size(declared, sizeof(*out_stats)));
+    out_stats->struct_size = declared;
+    out_stats->abi_version = ORZ_ABI_VERSION;
+    out_stats->render_calls = decoder->stat_render_calls;
+    out_stats->rendered_frames = decoder->stat_rendered_frames;
+    out_stats->seek_calls = decoder->stat_seek_calls;
+    out_stats->seek_fast_forward_calls = decoder->stat_fast_forward_seeks;
+    out_stats->subsong_selects = decoder->stat_subsong_selects;
+    out_stats->end_of_stream_count = decoder->stat_end_of_stream;
+    out_stats->input_bytes = decoder->stat_input_bytes;
     return ORZ_OK;
 }
 

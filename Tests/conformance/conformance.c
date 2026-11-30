@@ -350,6 +350,28 @@ int main(int argc, char **argv) {
         }
     }
     printf("]");
+
+    /* Per-handle counters (ABI 1.1) for cross-platform pressure/PCM baselines. */
+    printf(",\n  \"stats\": ");
+    {
+        orz_decoder_stats stats;
+        memset(&stats, 0, sizeof(stats));
+        stats.struct_size = (uint32_t)sizeof(stats);
+        stats.abi_version = ORZ_ABI_VERSION;
+        if (orz_decoder_get_stats(decoder, &stats) == ORZ_OK) {
+            printf("{\"renderCalls\": %llu, \"renderedFrames\": %llu, \"seekCalls\": %llu, "
+                   "\"fastForwardSeeks\": %llu, \"subsongSelects\": %llu, \"eos\": %llu, \"inputBytes\": %llu}",
+                   (unsigned long long)stats.render_calls,
+                   (unsigned long long)stats.rendered_frames,
+                   (unsigned long long)stats.seek_calls,
+                   (unsigned long long)stats.seek_fast_forward_calls,
+                   (unsigned long long)stats.subsong_selects,
+                   (unsigned long long)stats.end_of_stream_count,
+                   (unsigned long long)stats.input_bytes);
+        } else {
+            printf("{\"error\": true}");
+        }
+    }
     orz_decoder_destroy_v1(decoder);
 
     /* Subsongs: enumerate from separate handles so the main stream stays intact. */
