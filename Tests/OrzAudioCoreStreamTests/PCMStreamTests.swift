@@ -2,6 +2,9 @@ import Foundation
 import Testing
 @testable import OrzAudioCoreStream
 
+// Function names are plain camelCase on purpose: the `macos-15` CI runner ships an
+// older Swift toolchain that rejects multi-word backticked test names. Display
+// names come from @Test("...").
 struct PCMStreamTests {
     /// Same minimal MIDI as upstream `Tests/SDK/parallel_conformance.c`.
     private let midiFixture: Data = {
@@ -38,7 +41,8 @@ struct PCMStreamTests {
         return 0
     }
 
-    @Test func `streams MIDI through a bounded ring`() throws {
+    @Test("streams MIDI through a bounded ring")
+    func streamsMIDIThroughBoundedRing() throws {
         let configuration = PCMStream.Configuration(chunkFrames: 512, bufferSeconds: 0.5)
         let stream = try PCMStream.open(data: midiFixture, format: "mid", configuration: configuration)
         defer { stream.close() }
@@ -69,7 +73,8 @@ struct PCMStreamTests {
         #expect(!stream.isPaused)
     }
 
-    @Test func `seek is rejected when the format does not advertise it`() throws {
+    @Test("seek is rejected when the format does not advertise it")
+    func seekRejectedWithoutCapability() throws {
         // MIDI renders too slowly to emulate seeking, so the manifest opts out
         // (`seek: false`, `fastForwardSeek: false`). The wrapper must refuse
         // instead of burning CPU in a render-forward loop; full-profile seek
@@ -88,7 +93,8 @@ struct PCMStreamTests {
         #expect(stream.diagnostics.seekCount == 0)
     }
 
-    @Test func `subsong switches are queued and validated`() throws {
+    @Test("subsong switches are queued and validated")
+    func subsongSwitchesAreValidated() throws {
         let stream = try PCMStream.open(data: midiFixture, format: "mid")
         defer { stream.close() }
         #expect(stream.info.subsongCount == 1)
@@ -100,7 +106,8 @@ struct PCMStreamTests {
         }
     }
 
-    @Test func `file-backed open renders the same first frames`() throws {
+    @Test("file-backed open renders the same first frames")
+    func fileBackedOpenRenders() throws {
         let temporary = FileManager.default.temporaryDirectory
             .appendingPathComponent("orz-stream-\(UUID().uuidString).mid")
         try midiFixture.write(to: temporary)
@@ -115,7 +122,8 @@ struct PCMStreamTests {
         #expect(waitForFrames(stream, frames: 512, into: &buffer) > 0)
     }
 
-    @Test func `close releases the handle and rejects later reads`() throws {
+    @Test("close releases the handle and rejects later reads")
+    func closeReleasesHandle() throws {
         let stream = try PCMStream.open(data: midiFixture, format: "mid")
         stream.start()
         stream.close()
@@ -128,7 +136,8 @@ struct PCMStreamTests {
         }
     }
 
-    @Test func `rejects tiny input before touching the decoder`() {
+    @Test("rejects tiny input before touching the decoder")
+    func rejectsTinyInput() {
         #expect(throws: OrzAudioCoreStreamError.self) {
             _ = try PCMStream.open(data: Data(repeating: 0, count: 8), format: "mod")
         }
