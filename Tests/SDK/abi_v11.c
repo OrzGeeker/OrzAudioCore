@@ -1,77 +1,51 @@
 /*
  * ABI 1.1 consumer checks: file-backed creation, hint-is-a-hint probing,
- * stream format reporting, subsong metadata and structure-size compatibility.
+ * stream format reporting, subsong metadata, handle stats and structure-size
+ * compatibility.
  *
- * Usage: orz_abi_v11 [fixture-directory]
- * The directory defaults to Tests/conformance/fixtures/xm and must contain at
- * least one module file.
+ * Self-contained on purpose: the conformance fixtures are not committed (they
+ * are fetched by script/fetch-conformance-fixtures.mjs), so the test writes a
+ * minimal MIDI file into the CWD and opens it through the file API. That also
+ * keeps the test runnable on Windows, where dirent.h does not exist.
  */
 #include <assert.h>
-#include <dirent.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 
 #include "orz_audio_core.h"
 
-#if defined(_WIN32)
-#define ORZ_DIR_SEPARATOR "\\"
-#else
-#define ORZ_DIR_SEPARATOR "/"
-#endif
+static const unsigned char midi_fixture[] = {
+    'M','T','h','d', 0,0,0,6, 0,0, 0,1, 0,96,
+    'M','T','r','k', 0,0,0,15,
+    0,0xC0,0,
+    0,0x90,60,100,
+    96,0x80,60,0,
+    0,0xFF,0x2F,0
+};
 
-static int collect_first_file(const char *directory, char *out, size_t capacity) {
-#if defined(_WIN32)
-    /* The CI matrix builds this consumer on Windows too; keep it simple by
-       requiring an explicit file path there. */
-    (void)directory;
-    (void)out;
-    (void)capacity;
-    return -1;
-#else
-    DIR *dir = opendir(directory);
-    if (!dir) return -1;
-    struct dirent *entry = NULL;
-    int found = -1;
-    while ((entry = readdir(dir)) != NULL) {
-        if (entry->d_name[0] == '.') continue;
-        snprintf(out, capacity, "%s" ORZ_DIR_SEPARATOR "%s", directory, entry->d_name);
-        struct stat info;
-        if (stat(out, &info) == 0 && S_ISREG(info.st_mode) && info.st_size > 32) {
-            found = 0;
-            break;
-        }
-    }
-    closedir(dir);
-    return found;
-#endif
+static const char *fixture_path = ".orz_abi_v11_fixture.mid";
+
+static void write_fixture(void) {
+    FILE *file = fopen(fixture_path, "wb");
+    assert(file != NULL);
+    assert(fwrite(midi_fixture, 1, sizeof(midi_fixture), file) == sizeof(midi_fixture));
+    fclose(file);
 }
 
-static void init_config(orz_decoder_config *config) {
-    memset(config, 0, sizeof(*config));
-    config->struct_size = (uint32_t)sizeof(*config);
-    config->abi_version = ORZ_ABI_VERSION;
-}
-
-int main(int argc, char **argv) {
-    const char *directory = argc > 1 ? argv[1] : "Tests/conformance/fixtures/xm";
-    char path[1024];
-    if (collect_first_file(directory, path, sizeof(path)) != 0) {
-        fprintf(stderr, "no fixture found in %s\n", directory);
-        return 2;
-    }
+int main(void) {
+    write_fixture();
 
     /* Missing files must not create a handle. */
     OrzDecoderHandle *missing = NULL;
-    assert(orz_decoder_create_file_v1("/nonexistent/orz-fixture.mod", "mod", NULL, &missing) ==
+    assert(orz_decoder_create_file_v1("/nonexistent/orz-fixture.mid", "mid", NULL, &missing) ==
            ORZ_ERROR_INVALID_ARGUMENT);
     assert(missing == NULL);
 
     /* create_file_v1: the hint decides the decoder, and rendering works. */
     OrzDecoderHandle *handle = NULL;
-    assert(orz_decoder_create_file_v1(path, "xm", NULL, &handle) == ORZ_OK);
+    assert(orz_decoder_create_file_v1(fixture_path, "mid", NULL, &handle) == ORZ_OK);
     assert(handle != NULL);
 
     orz_stream_info info;
@@ -80,9 +54,9 @@ int main(int argc, char **argv) {
     info.abi_version = ORZ_ABI_VERSION;
     assert(orz_decoder_get_stream_info(handle, &info) == ORZ_OK);
     assert(info.sample_rate > 0 && info.channels > 0);
-    assert(info.format_id != NULL && strcmp(info.format_id, "xm") == 0);
-    assert(info.capabilities & ORZ_CAP_SEEK_FAST_FORWARD);
-    assert(info.group != NULL && strcmp(info.group, "modules") == 0);
+    assert(info.format_id != NULL && strcmp(info.format_id, "mid") == 0);
+    /* ABI 1.1: MIDI declares no seek (fast-forward would be too slow). */
+    assert((info.capabilities & (ORZ_CAP_SEEK | ORZ_CAP_SEEK_FAST_FORWARD)) == 0);
 
     /* Older callers declare the pre-1.1 struct_size and must keep working. */
     {
@@ -113,9 +87,27 @@ int main(int argc, char **argv) {
     assert(orz_decoder_render_f32(handle, pcm, 64, &rendered) == ORZ_OK);
     assert(rendered > 0);
 
-    /* Native seek on libopenmpt, plus out-of-range clamping. */
-    assert(orz_decoder_seek(handle, 0) == ORZ_OK);
-    assert(orz_decoder_seek(handle, (uint64_t)(info.duration_seconds * 1000.0) + 60000u) == ORZ_OK);
+    /* Seek is refused for formats that do not advertise navigation. */
+    assert(orz_decoder_seek(handle, 0) == ORZ_ERROR_UNSUPPORTED_OPERATION);
+
+    /* Format groups come from the manifest, not from `category` mapping. */
+    {
+        uint32_t count = orz_get_format_count();
+        int found_mid = 0;
+        for (uint32_t index = 0; index < count; ++index) {
+            orz_format_info format;
+            memset(&format, 0, sizeof(format));
+            format.struct_size = (uint32_t)sizeof(format);
+            format.abi_version = ORZ_ABI_VERSION;
+            assert(orz_get_format_info(index, &format) == ORZ_OK);
+            assert(format.group != NULL && format.group[0] != '\0');
+            if (strcmp(format.format_id, "mid") == 0) {
+                found_mid = 1;
+                assert(strcmp(format.group, "synth") == 0);
+            }
+        }
+        assert(found_mid);
+    }
 
     /* Per-handle counters (ABI 1.1). */
     {
@@ -126,8 +118,8 @@ int main(int argc, char **argv) {
         assert(orz_decoder_get_stats(handle, &stats) == ORZ_OK);
         assert(stats.render_calls == 1);
         assert(stats.rendered_frames == rendered);
-        assert(stats.input_bytes > 0);
-        assert(stats.seek_calls == 2);
+        assert(stats.input_bytes == sizeof(midi_fixture));
+        assert(stats.seek_calls == 0);
     }
 
     /* Subsong metadata: index 0 exists, out-of-range is rejected. */
@@ -146,21 +138,20 @@ int main(int argc, char **argv) {
     /* The hint is a hint: a wrong label falls back to probing, and the stream
        reports the format that actually opened. */
     OrzDecoderHandle *mislabelled = NULL;
-    orz_status status = orz_decoder_create_file_v1(path, "nsf", NULL, &mislabelled);
+    orz_status status = orz_decoder_create_file_v1(fixture_path, "no-such-format", NULL, &mislabelled);
     if (status == ORZ_OK) {
         orz_stream_info detected;
         memset(&detected, 0, sizeof(detected));
         detected.struct_size = (uint32_t)sizeof(detected);
         detected.abi_version = ORZ_ABI_VERSION;
         assert(orz_decoder_get_stream_info(mislabelled, &detected) == ORZ_OK);
-        assert(detected.format_id != NULL);
-        assert(strcmp(detected.format_id, "nsf") != 0);
+        assert(detected.format_id != NULL && strcmp(detected.format_id, "mid") == 0);
         orz_decoder_destroy_v1(mislabelled);
     }
 
     /* NULL hints mean "detect from data". */
     OrzDecoderHandle *detected = NULL;
-    if (orz_decoder_create_file_v1(path, NULL, NULL, &detected) == ORZ_OK) {
+    if (orz_decoder_create_file_v1(fixture_path, NULL, NULL, &detected) == ORZ_OK) {
         orz_stream_info detected_info;
         memset(&detected_info, 0, sizeof(detected_info));
         detected_info.struct_size = (uint32_t)sizeof(detected_info);
@@ -170,5 +161,6 @@ int main(int argc, char **argv) {
         orz_decoder_destroy_v1(detected);
     }
 
+    remove(fixture_path);
     return 0;
 }

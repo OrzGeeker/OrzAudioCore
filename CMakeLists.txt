@@ -151,8 +151,9 @@ if(ORZ_BUILD_TESTS)
     add_test(NAME orz_abi_consumer COMMAND orz_abi_consumer)
     add_executable(orz_abi_v11 Tests/SDK/abi_v11.c)
     target_link_libraries(orz_abi_v11 PRIVATE OrzAudioCore::OrzAudioCore)
-    add_test(NAME orz_abi_v11
-             COMMAND orz_abi_v11 ${CMAKE_CURRENT_SOURCE_DIR}/Tests/conformance/fixtures/xm)
+    # Hermetic: writes its own minimal MIDI file, so CI does not need the
+    # (gitignored) conformance fixtures.
+    add_test(NAME orz_abi_v11 COMMAND orz_abi_v11)
     add_executable(orz_abi_cpp_consumer Tests/SDK/abi_consumer.cpp)
     target_link_libraries(orz_abi_cpp_consumer PRIVATE OrzAudioCore::OrzAudioCore)
     add_test(NAME orz_abi_cpp_consumer COMMAND orz_abi_cpp_consumer)
@@ -161,10 +162,14 @@ if(ORZ_BUILD_TESTS)
     add_test(NAME orz_parallel_conformance COMMAND orz_parallel_conformance)
 
     # ThreadSanitizer target: two interleaved handles + 12 parallel decoders.
-    find_package(Threads REQUIRED)
-    add_executable(orz_multithread_stress Tests/SDK/multithread_stress.c)
-    target_link_libraries(orz_multithread_stress PRIVATE OrzAudioCore::OrzAudioCore Threads::Threads)
-    add_test(NAME orz_multithread_stress COMMAND orz_multithread_stress)
+    # POSIX threads only; the Windows CI job builds the lite profile without a
+    # pthread shim, and the TSan job runs on Linux anyway.
+    if(UNIX)
+        find_package(Threads REQUIRED)
+        add_executable(orz_multithread_stress Tests/SDK/multithread_stress.c)
+        target_link_libraries(orz_multithread_stress PRIVATE OrzAudioCore::OrzAudioCore Threads::Threads)
+        add_test(NAME orz_multithread_stress COMMAND orz_multithread_stress)
+    endif()
     add_executable(orz_artifact_probe Tests/SDK/artifact_probe.c)
     target_link_libraries(orz_artifact_probe PRIVATE OrzAudioCore::OrzAudioCore)
     add_test(NAME orz_artifact_probe COMMAND orz_artifact_probe --self-check)
