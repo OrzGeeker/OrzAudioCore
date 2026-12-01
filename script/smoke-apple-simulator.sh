@@ -128,14 +128,16 @@ xcrun --sdk iphonesimulator swiftc \
     "$SLICE/libOrzAudioCore.a" -lz -lc++ -o "$TMP/orz-ios-stream-smoke"
 
 if [[ -z "$DEVICE" ]]; then
-    DEVICE="$(xcrun simctl list devices booted | sed -n 's/.*(\([0-9A-F-]\{36\}\)) (Booted).*/\1/p' | head -1 | tr -d '[:space:]')"
+    DEVICE="$(xcrun simctl list devices available | sed -n 's/^ *iPhone[^(]*(\([0-9A-F-]\{36\}\)) (Booted).*/\1/p' | head -1 | tr -d '[:space:]')"
 fi
 if [[ -z "$DEVICE" ]]; then
-    DEVICE="$(xcrun simctl list devices available | sed -n 's/^ *iPhone[^(]*(\([0-9A-F-]\{36\}\)) .*/\1/p' | head -1 | tr -d '[:space:]')"
-    [[ -n "$DEVICE" ]] || { echo "no iOS simulator available" >&2; exit 2; }
-    xcrun simctl boot "$DEVICE" >/dev/null 2>&1 || true
-    xcrun simctl bootstatus "$DEVICE" -b >/dev/null
+    DEVICE="$(xcrun simctl list devices available | sed -n 's/^ *iPhone[^(]*(\([0-9A-F-]\{36\}\)) (Shutdown).*/\1/p' | head -1 | tr -d '[:space:]')"
 fi
+[[ -n "$DEVICE" ]] || { echo "no iPhone simulator available" >&2; exit 2; }
+# `bootstatus -b` boots a shutdown device and waits; the explicit boot covers
+# runners where bootstatus times out on first boot.
+xcrun simctl bootstatus "$DEVICE" -b >/dev/null 2>&1 || xcrun simctl boot "$DEVICE" >/dev/null 2>&1 || true
+xcrun simctl bootstatus "$DEVICE" -b >/dev/null
 
 xcrun simctl spawn "$DEVICE" "$TMP/orz-ios-smoke"
 xcrun simctl spawn "$DEVICE" "$TMP/orz-ios-stream-smoke"
