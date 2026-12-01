@@ -102,11 +102,13 @@ for (const entry of manifest.formats) {
     report.stream = { status: 0, sampleRate: stream.sampleRate, channels: stream.channels, duration: stream.duration, subsongCount: stream.subsongCount, capabilities: stream.capabilities };
     report.pcm = summarize(decoder);
     report.seek = { status: -3, message: 'format does not advertise seek' };
-    if ((stream.capabilities & 4) && stream.duration > 0) {
+    // 4 = ORZ_CAP_SEEK, 64 = ORZ_CAP_SEEK_FAST_FORWARD (ABI 1.1).
+    if ((stream.capabilities & (4 | 64)) && stream.duration > 0) {
+        const mode = (stream.capabilities & 4) ? 'native' : 'fastForward';
       const position = Math.floor(stream.duration * 500);
       try {
         decoder.seek(position);
-        report.seek = { status: 0, positionMs: position, pcm: summarize(decoder, 1024) };
+        report.seek = { status: 0, mode, positionMs: position, pcm: summarize(decoder, 1024) };
       } catch (error) {
         report.seek = { status: error.status ?? -7, message: error.message };
       }

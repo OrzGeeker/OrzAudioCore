@@ -44,9 +44,9 @@ const checkpointDiff = (a, b) => {
   return maximum;
 };
 
-const acceptDrift = (a, b, tolerance = sampleTolerance) => allowPcmDrift
+const acceptDrift = (a, b, tolerance = sampleTolerance, maxAbsTolerance = tolerance) => allowPcmDrift
   && checkpointDiff(a, b) <= tolerance
-  && Math.abs((a?.maxAbs ?? 0) - (b?.maxAbs ?? 0)) <= tolerance;
+  && Math.abs((a?.maxAbs ?? 0) - (b?.maxAbs ?? 0)) <= maxAbsTolerance;
 
 for (const file of files) {
   const baselinePath = path.join(baselineDir, file);
@@ -66,6 +66,9 @@ for (const file of files) {
   const label = baseline.format ?? file;
   const config = formatConfig.get(label) ?? {};
   const tolerance = Math.max(sampleTolerance, Number(config.tolerance ?? 0));
+  // Some emulators are deterministic per checkpoint but not on the rare peak
+  // sample; those formats declare a wider `maxAbsTolerance`.
+  const maxAbsTolerance = Math.max(tolerance, Number(config.maxAbsTolerance ?? 0));
   if (baseline.buildInfo && candidate.buildInfo) {
     const left = JSON.parse(baseline.buildInfo);
     const right = JSON.parse(candidate.buildInfo);
@@ -88,7 +91,7 @@ for (const file of files) {
   }
   for (const key of ['int16Sha256', 'floatSha256']) {
     if (baseline.pcm?.[key] !== candidate.pcm?.[key]) {
-      if (acceptDrift(baseline.pcm, candidate.pcm, tolerance)) {
+      if (acceptDrift(baseline.pcm, candidate.pcm, tolerance, maxAbsTolerance)) {
         // WASM/native codegen may differ in the last float bits. The sampled
         // checkpoints bound the difference; record it in the snapshot.
       } else {
@@ -99,7 +102,7 @@ for (const file of files) {
   const seekStatus = baseline.seek?.status;
   if (!config.expectedDifferences?.includes('seek') && seekStatus !== candidate.seek?.status) problems.push(`${label}: seek status ${seekStatus} != ${candidate.seek?.status}`);
   if (!config.expectedDifferences?.includes('seek')) {
-    if (baseline.seek?.pcm?.int16Sha256 !== candidate.seek?.pcm?.int16Sha256 && !acceptDrift(baseline.seek?.pcm, candidate.seek?.pcm, tolerance)) {
+    if (baseline.seek?.pcm?.int16Sha256 !== candidate.seek?.pcm?.int16Sha256 && !acceptDrift(baseline.seek?.pcm, candidate.seek?.pcm, tolerance, maxAbsTolerance)) {
       problems.push(`${label}: seek PCM hash mismatch`);
     }
   }
@@ -115,7 +118,7 @@ for (const file of files) {
   for (let index = 0; index < subsongs; index++) {
     const a = baseline.subsongs?.[index], b = candidate.subsongs?.[index];
     if (a?.status !== b?.status) problems.push(`${label}: subsong ${index} status ${a?.status} != ${b?.status}`);
-    else if (a?.pcm?.int16Sha256 !== b?.pcm?.int16Sha256 && !acceptDrift(a?.pcm, b?.pcm, tolerance)) problems.push(`${label}: subsong ${index} PCM hash mismatch`);
+    else if (a?.pcm?.int16Sha256 !== b?.pcm?.int16Sha256 && !acceptDrift(a?.pcm, b?.pcm, tolerance, maxAbsTolerance)) problems.push(`${label}: subsong ${index} PCM hash mismatch`);
   }
 }
 
