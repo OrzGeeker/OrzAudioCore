@@ -78,11 +78,14 @@ detect_host() {
     arch=$(uname -m)
     local os
     os=$(uname -s | tr '[:upper:]' '[:lower:]')
-    case "$arch" in
-        x86_64)  echo "x86_64-unknown-${os}-gnu" ;;
-        arm64)   echo "aarch64-apple-${os}" ;;
-        aarch64) echo "aarch64-unknown-${os}-gnu" ;;
-        *)       echo "$arch-unknown-${os}" ;;
+    # Vendored autoconf `config.sub` files predate 4-part Darwin triples:
+    # `x86_64-unknown-darwin-gnu` is rejected, `x86_64-apple-darwin` is accepted.
+    case "$arch:$os" in
+        x86_64:darwin)  echo "x86_64-apple-darwin" ;;
+        arm64:darwin)   echo "aarch64-apple-darwin" ;;
+        x86_64:linux)   echo "x86_64-unknown-linux-gnu" ;;
+        aarch64:linux)  echo "aarch64-unknown-linux-gnu" ;;
+        *)              echo "$arch-unknown-${os}" ;;
     esac
 }
 HOST="${ORZ_HOST_TRIPLE:-$(detect_host)}"
