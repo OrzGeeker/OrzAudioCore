@@ -61,12 +61,21 @@ jobs:
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" ./script/package-sdk.sh macos-x86_64 "$RUNNER_TEMP/release"
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" ./script/package-sdk.sh builtin-lite "$RUNNER_TEMP/release"
       - run: node script/fetch-conformance-fixtures.mjs
+      # The shipped `macos-x86_64` package preset is a shared build (dylib), so it
+      # has no static archive to lipo. Build a static full-profile core the same
+      # way `apple-universal-smoke` does for the lite profile.
+      - name: Build x86_64 static full core
+        run: |
+          cmake -S . -B .cmake-build/macos-x86_64-full -DORZ_PROFILE=full \
+            -DORZ_BUILD_TESTS=OFF -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+          cmake --build .cmake-build/macos-x86_64-full -j4
       # Merge the x86_64 core with its decoder archives; the `apple` job lipo's
       # it into the macOS slice of the XCFramework.
       - name: Merge x86_64 macOS slice
         run: |
           mkdir -p "$RUNNER_TEMP/macos-x86_64-core"
-          archives=(.cmake-build/macos-x86_64/libOrzAudioCore.a)
+          archives=(.cmake-build/macos-x86_64-full/libOrzAudioCore.a)
           for lib in Libraries/OrzAudioKit/native/lib*.a; do archives+=("$lib"); done
           libtool -static -o "$RUNNER_TEMP/macos-x86_64-core/libOrzAudioCore.a" "${archives[@]}"
           lipo -info "$RUNNER_TEMP/macos-x86_64-core/libOrzAudioCore.a"

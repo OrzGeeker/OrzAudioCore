@@ -31,6 +31,15 @@ git push origin v1.6.0
 #   make check-sdk-docs && swift build && Apple scripts/test.sh + conformance.sh
 ```
 
+`macos-intel` 首跑修过两处（tag 尚未发布任何资产，修复后重打）：
+
+1. `detect_host` 在 Intel macOS 上给 `x86_64-unknown-darwin-gnu`，vendor 目录里
+   自带的老 `config.sub` 不认 4 段 Darwin 三元组 → 改用 `x86_64-apple-darwin`。
+2. 合并 x86_64 slice 时找不到 `.cmake-build/macos-x86_64/libOrzAudioCore.a`：该
+   发布 preset 是 `ORZ_BUILD_SHARED=ON`（只有 dylib）。改为像
+   `apple-universal-smoke` 那样另建一个静态 full core
+   （`.cmake-build/macos-x86_64-full`），再和 `Libraries/OrzAudioKit/native/lib*.a` 合并。
+
 发布前确认：
 
 - [ ] `node script/check-release-readiness.mjs` 通过
