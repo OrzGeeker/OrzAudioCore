@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import {
   buildInfoJson,
   generatedHeader,
+  kotlinFormatCells,
   kotlinManifest,
   loadManifest,
   repoRoot as root,
@@ -53,12 +54,30 @@ const swiftOutput = resolve(root, 'Sources/OrzAudioKit/DecoderManifest.generated
 const kotlinOutput = resolve(root, 'SDK/Android/audio-core/src/main/java/com/orzgeeker/audiocore/DecoderManifest.generated.kt');
 const exists = async path => access(path).then(() => true, () => false);
 
+// The generated Kotlin rows must match the hand-written data class in the AAR.
+// `--check` cannot catch this on its own: a stale template regenerates a stale
+// file, which only fails at `compileReleaseKotlin`.
+async function assertKotlinRowArity() {
+  const source = await readFile(resolve(root, 'SDK/Android/audio-core/src/main/java/com/orzgeeker/audiocore/OrzAudioCore.kt'), 'utf8');
+  const declaration = /data class DecoderFormatInfo\(([\s\S]*?)\)\s*\{/.exec(source);
+  if (!declaration) throw new Error('cannot find DecoderFormatInfo in the Android binding');
+  const params = declaration[1].split('\n').map(line => line.trim()).filter(line => line.startsWith('val '));
+  const required = params.filter(line => !line.includes('=')).length;
+  const cells = kotlinFormatCells({ id: '', name: '', decoder: '', version: '', category: '', group: '', seek: false, subsong: false, fastForwardSeek: false }).length;
+  if (cells < required || cells > params.length) {
+    throw new Error(`DecoderFormatInfo has ${required} required / ${params.length} total parameters but the generator emits ${cells}; ` +
+      'update kotlinFormatCells() (and the generated Kotlin) together');
+  }
+}
+
 const outputs = [
   [registryOutput, registry],
   [buildOutput, generatedHeader(manifest)],
   [swiftOutput, swiftManifest],
 ];
 if (await exists(dirname(kotlinOutput))) outputs.push([kotlinOutput, kotlinManifest(manifest)]);
+
+await assertKotlinRowArity();
 
 if (process.argv.includes('--check')) {
   for (const [path, expected] of outputs) {
