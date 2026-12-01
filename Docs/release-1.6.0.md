@@ -1,7 +1,9 @@
-# 待发布：1.6.0
+# 已发布：1.6.0
 
-`main` 已经是 1.6.0（manifest / CMake / npm / AAR 版本一致），但还没有打 tag；
-最新 Release 仍是 `v1.5.0`。下一批改动完成后一起发。
+`v1.6.0` 于 2026-12-01 发布（commit `19457b6`），36 个资产，其中 15 个进入
+`audio-core-sdk.lock.json`。发布 run：
+<https://github.com/OrzGeeker/OrzAudioCore/actions/runs/46654270460>。
+OrzMusic 已在 PR #77 升到 1.6.0。
 
 ## 这个版本已经攒了什么
 
