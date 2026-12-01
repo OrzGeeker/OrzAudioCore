@@ -9,7 +9,12 @@ permissions:
 
 jobs:
   native:
-    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, platform: linux-x86_64, arch: x86_64}
+          - {runner: ubuntu-24.04-arm, platform: linux-arm64, arch: arm64}
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,16 +27,54 @@ jobs:
           node script/run-conformance.mjs
           --binary .cmake-build/builtin-lite/orz_conformance
           --out "$RUNNER_TEMP/conformance"
-          --platform linux-x86_64-lite --formats ym,mid,bp
+          --platform ${{ matrix.platform }}-lite --formats ym,mid,bp
       - uses: actions/upload-artifact@v4
         with:
-          name: native
+          name: native-${{ matrix.platform }}
           path: |
             ${{ runner.temp }}/release/*.tar.gz
             ${{ runner.temp }}/release/*.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: conformance-native
+          name: conformance-native-${{ matrix.platform }}
+          path: ${{ runner.temp }}/conformance/
+
+  # Intel macOS: full profile + builtin-lite, built and conformance-checked on a
+  # real x86_64 runner (the arm64 runner has no Rosetta).
+  macos-intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/cache@v4
+        with:
+          path: .wasm-build/cache
+          key: orz-decoder-sources-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('script/fetch-decoder-sources.sh') }}
+      - name: Verify tag and manifest version
+        run: node script/check-release-readiness.mjs "${GITHUB_REF_NAME#v}"
+      - run: ./script/fetch-decoder-sources.sh
+      - run: ./script/build-native-libs.sh --strict
+      - name: Package full + builtin-lite (x86_64)
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" ./script/package-sdk.sh macos-x86_64 "$RUNNER_TEMP/release"
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" ./script/package-sdk.sh builtin-lite "$RUNNER_TEMP/release"
+      - run: node script/fetch-conformance-fixtures.mjs
+      - run: >-
+          node script/run-conformance.mjs
+          --binary .cmake-build/macos-x86_64/orz_conformance
+          --out "$RUNNER_TEMP/conformance"
+          --platform macos-x86_64 --require-all
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-x86_64
+          path: |
+            ${{ runner.temp }}/release/*.tar.gz
+            ${{ runner.temp }}/release/*.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: conformance-macos-x86_64
           path: ${{ runner.temp }}/conformance/
 
   server:
@@ -318,7 +361,7 @@ jobs:
       - run: node script/compare-conformance.mjs conformance/linux-x86_64 conformance/android-x86_64 --allow-pcm-drift
 
   publish:
-    needs: [native, windows-lite, windows-full, server, web, apple, android, conformance-compare]
+    needs: [native, macos-intel, windows-lite, windows-full, server, web, apple, android, conformance-compare]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

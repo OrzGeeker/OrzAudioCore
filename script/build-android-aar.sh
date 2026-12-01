@@ -55,6 +55,15 @@ for abi in "${ABIS[@]}"; do
   dest="$ROOT/SDK/Android/audio-core/src/main/jniLibs/$abi"
   mkdir -p "$dest"
   cp "$build/liborzaudio.so" "$dest/"
+  # Every Kotlin `external fun` must be exported (the version script uses a
+  # prefix wildcard, so a missing export means the map or the JNI signature drifted).
+  kotlin="$ROOT/SDK/Android/audio-core/src/main/java/com/orzgeeker/audiocore/OrzAudioCore.kt"
+  exported="$(nm -D --defined-only "$dest/liborzaudio.so" | awk '{print $3}' | sed 's/.*OrzAudioCore_//; s/@.*//' | sort -u)"
+  missing=""
+  for name in $(grep -o 'external fun [A-Za-z0-9_]*' "$kotlin" | awk '{print $3}' | sort -u); do
+    grep -qx "$name" <<<"$exported" || missing="$missing $name"
+  done
+  [[ -z "$missing" ]] || { echo "$abi liborzaudio.so is missing JNI exports:$missing" >&2; exit 1; }
   # JNI-only exports: third-party symbols must stay local.
   unexpected="$(nm -D --defined-only "$dest/liborzaudio.so" | awk '{print $3}' | grep -v '^Java_com_orzgeeker_audiocore_OrzAudioCore_' || true)"
   [[ -z "$unexpected" ]] || { echo "unexpected exported symbols in $abi liborzaudio.so:" >&2; echo "$unexpected" >&2; exit 1; }

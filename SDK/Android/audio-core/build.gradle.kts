@@ -9,7 +9,7 @@ plugins {
     `maven-publish`
 }
 
-val orzAudioCoreVersion = providers.gradleProperty("orzAudioCoreVersion").orElse("1.5.0").get()
+val orzAudioCoreVersion = providers.gradleProperty("orzAudioCoreVersion").orElse("1.6.0").get()
 
 android {
     namespace = "com.orzgeeker.audiocore"
@@ -18,7 +18,13 @@ android {
     defaultConfig {
         minSdk = 29
         consumerProguardFiles("consumer-rules.pro")
+        // JNI + generated-manifest coverage; see src/androidTest.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    // TCG/emulator `getprop` can take longer than ddmlib's 5s default, which
+    // makes Gradle skip the device as "Unknown API Level".
+    adbOptions { timeOutInMs = 120_000 }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -60,4 +66,12 @@ afterEvaluate {
             maven { name = "local"; url = uri(layout.buildDirectory.dir("repo")) }
         }
     }
+}
+
+dependencies {
+    // The AAR has no JNI tests without these; keep versions aligned with the
+    // AndroidX Test BOM that AGP 8.x expects.
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }

@@ -7,6 +7,11 @@ Two Apple products are published. Pick by the formats you need, not by platform:
 | `OrzAudioCore` source package / lite XCFramework | `builtin-lite` | `ym` `mid` `bp` | SwiftPM source (Apache-2.0) |
 | `OrzAudioCore-<ver>-apple-full.xcframework.zip` | `full` | all 23 manifest formats | Release asset + generated `Package.swift` |
 
+The XCFramework contains `ios-arm64`, `ios-arm64_x86_64-simulator` and
+`macos-arm64`. **Intel Macs** use `OrzAudioCore-<ver>-macos-x86_64-full.tar.gz`
+(C ABI) or build the SwiftPM source package against it; there is no
+`macos-x86_64` slice in the XCFramework.
+
 The lite product has no GPL dependency. The full product statically links
 `libopenmpt`, `gme`, `sidplayfp`, `asap`, `sc68`, `adplug`, `v2m` and
 `ahx2play`, so the combined binary is GPL-3.0-or-later. Read

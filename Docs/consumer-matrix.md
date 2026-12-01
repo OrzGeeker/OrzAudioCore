@@ -1,21 +1,38 @@
 # Consumer matrix
 
-Last updated for SDK 1.5.0. "Formats" is the runtime format count; the
+Last updated for SDK 1.6.0. "Formats" is the runtime format count; the
 `decoder-manifest.json` profile list is the source of truth.
 
 ## Platform × profile
 
-| Platform | Profile | Formats | Artifact | Official binding |
+Published = a prebuilt asset on the GitHub Release, built and conformance-checked in
+CI. Source = buildable from this repository, but not shipped as a binary.
+`main` may describe the next version before its release tag exists; the assets on a
+given Release always match its tag.
+
+| Platform | Profile | Formats | Distribution | Official binding |
 |---|---|---|---|---|
-| macOS arm64/x86_64 | `full` | 23 | `OrzAudioCore-<ver>-macos-<arch>-full.tar.gz` | Swift source package, C ABI |
-| macOS arm64/x86_64 | `builtin-lite` | 3 | `OrzAudioCore-<ver>-macos-<arch>-builtin-lite.tar.gz` | Swift source package, C ABI |
-| Linux x86_64/arm64 | `server` | 23 | `OrzAudioCore-<ver>-linux-<arch>-server.tar.gz` | C ABI, CMake package |
-| iOS device/simulator | `full` | 23 | `OrzAudioCore-<ver>-apple-full.xcframework.zip` | Swift binary target |
-| iOS device/simulator | `builtin-lite` | 3 | `OrzAudioCore-<ver>-apple-builtin-lite.xcframework.zip` | Swift source/binary target |
-| Android arm64-v8a/armeabi-v7a/x86_64 | `full` | 23 | `OrzAudioCore-<ver>-android-full.tar.gz`, `OrzAudioCore-<ver>-android-full.aar` | Kotlin `com.orzgeeker:audio-core-android` |
-| Web (Chrome/Safari/Firefox) | `full` + `builtin-lite` | 23 / 3 | `OrzAudioCore-<ver>-web-full.tgz` | npm `@orzmusic/audio-core` |
-| Windows x86_64 | `full` | 23 | `OrzAudioCore-<ver>-windows-x86_64-full.tar.gz` | C ABI (DLL + import lib) |
-| Windows x86_64 | `builtin-lite` | 3 | `OrzAudioCore-<ver>-windows-x86_64-builtin-lite.tar.gz` | C ABI (see [windows.md](windows.md)) |
+| macOS arm64 | `full` | 23 | **Published** `OrzAudioCore-<ver>-macos-arm64-full.tar.gz` | Swift source package, C ABI |
+| macOS x86_64 | `full` | 23 | **Published** `OrzAudioCore-<ver>-macos-x86_64-full.tar.gz` | C ABI, Swift source package (no `macos-x86_64` XCFramework slice) |
+| macOS arm64 / x86_64 | `builtin-lite` | 3 | **Published** `OrzAudioCore-<ver>-macos-<arch>-builtin-lite.tar.gz` | Swift source package (`swift build`), C ABI |
+| Linux x86_64/arm64 | `server` | 23 | **Published** `OrzAudioCore-<ver>-linux-<arch>-server.tar.gz` | C ABI, CMake package |
+| Linux x86_64/arm64 | `builtin-lite` | 3 | **Published** `OrzAudioCore-<ver>-linux-<arch>-builtin-lite.tar.gz` | CMake package |
+| iOS device/simulator | `full` | 23 | **Published** `OrzAudioCore-<ver>-apple-full.xcframework.zip` (iOS + macOS arm64 slices) | Swift binary target |
+| iOS device/simulator | `builtin-lite` | 3 | **Published** `OrzAudioCore-<ver>-apple-builtin-lite.xcframework.zip` | Swift source/binary target |
+| Android arm64-v8a/armeabi-v7a/x86_64 | `full` | 23 | **Published** `OrzAudioCore-<ver>-android-full.tar.gz`, `.aar` | Kotlin `com.orzgeeker:audio-core-android` |
+| Web (Chrome/Safari/Firefox) | `full` + `builtin-lite` | 23 / 3 | **Published** `OrzAudioCore-<ver>-web-full.tgz` | npm `@orzmusic/audio-core` |
+| Windows x86_64 | `full` | 23 | **Published** `OrzAudioCore-<ver>-windows-x86_64-full.tar.gz` | C ABI (DLL + import lib) |
+| Windows x86_64 | `builtin-lite` | 3 | **Published** `OrzAudioCore-<ver>-windows-x86_64-builtin-lite.tar.gz` | C ABI (see [windows.md](windows.md)) |
+
+### Not supported (by design, not shipped)
+
+| Target | Why |
+|---|---|
+| Windows ARM64 (`windows-11-arm`) | The third-party decoder archives (`libopenmpt`, `gme`, `sidplayfp`, …) are only built for x86_64 MinGW; `builtin-lite` could be built but has no consumer yet. |
+| Android x86 (32-bit) | Android has required 64-bit ABI support for years; only `arm64-v8a`, `armeabi-v7a`, `x86_64` are built. |
+| tvOS / watchOS / visionOS | The Apple artifact ships `ios-arm64`, `ios-arm64_x86_64-simulator`, `macos-arm64`; audio playback on those platforms is out of scope. |
+| Intel macOS + Apple XCFramework | The xcframework has no `macos-x86_64` slice; Intel Macs use the native tarball or build the SwiftPM source package. |
+| macOS arm64 + `builtin-lite` binary | `builtin-lite` is pure Swift/C source; `swift build` is the supported path (the `builtin-lite` tarballs exist for Linux/Windows/macOS-x86_64 packaging parity). |
 
 `server` and `full` contain the same formats and decoder versions but have
 different `cacheNamespace` values (`orzaudio-…-server-…` vs `…-full-…`) because
@@ -49,10 +66,10 @@ Counts: builtin-lite 3, full/server 23.
 | Cache namespace | JSON `cacheNamespace` | `AudioDecoder.cacheNamespace` | `OrzAudioCore.cacheNamespace` | `buildInfo().cacheNamespace` |
 | Probe | `orz_probe()` | `AudioDecoder.probe` | `OrzAudioCore.probe` | use `createDecoder` / binding |
 | Render/seek/subsong/cancel | v1 handle API | `AudioDecoder` | `AudioDecoder` | `AudioDecoder` |
-| File-backed create (ABI 1.1) | `orz_decoder_create_file_v1()` | `AudioDecoder(contentsOfFile:format:)` | AAR binding pending | — (WASM returns unsupported) |
-| Stream format (ABI 1.1) | `orz_stream_info.format_id` | `info.formatID` | `capabilities` pending | exported |
-| Subsong metadata (ABI 1.1) | `orz_get_subsong_info()` | `subsongInfo(_:)` | AAR binding pending | exported, wrapper pending |
-| Emulated seek flag (ABI 1.1) | `ORZ_CAP_SEEK_FAST_FORWARD` | `info.supportsFastForwardSeek` | `capabilities` | exported |
+| File-backed create (ABI 1.1) | `orz_decoder_create_file_v1()` | `AudioDecoder(contentsOfFile:format:)` | `OrzAudioCore.createDecoderFromFile()` | — (WASM cannot map files) |
+| Stream format (ABI 1.1) | `orz_stream_info.format_id` | `info.formatID` | `info.formatID` | `info.formatId` |
+| Subsong metadata (ABI 1.1) | `orz_get_subsong_info()` | `subsongInfo(_:)` | `AudioDecoder.subsongInfo()` | `subsongInfo(index)` |
+| Emulated seek flag (ABI 1.1) | `ORZ_CAP_SEEK_FAST_FORWARD` | `info.supportsFastForwardSeek` | `info.supportsFastForwardSeek` | `info.supportsFastForwardSeek` |
 | Format group (ABI 1.1) | `orz_format_info.group` | `DecoderFormatInfo.group` | `DecoderFormatInfo.group` | `FormatInfo.group` |
 | Handle stats (ABI 1.1) | `orz_decoder_get_stats()` | `stats()` | `stats()` | `stats()` |
 | Streaming bridge | — | `PCMStream` (OrzAudioCoreStream) | `PcmStream` | `worker` + `worklet` |

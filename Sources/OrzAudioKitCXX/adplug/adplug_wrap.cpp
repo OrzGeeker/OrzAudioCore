@@ -38,6 +38,8 @@ struct AdPlugContext {
     int samples_remaining_in_tick = 0;
     double fractional_tick_samples = 0.0;
     bool playback_ended = false;
+    // orz_subsong_info.title points here; valid until the next call on the handle.
+    std::string title_scratch;
 };
 
 /**
@@ -165,6 +167,65 @@ extern "C" void adplug_context_destroy(void *opaque)
     delete ctx->player;
     delete ctx->opl;
     delete ctx;
+}
+
+// ── subsong support ──
+//
+// AdPlug players expose the song count and can rewind to a specific subsong;
+// most OPL formats (RAD, D00, HSC, AMD…) are multi-song banks. Rewinding only
+// resets the player, so the OPL emulator has to be re-initialised as well.
+
+extern "C" int adplug_context_get_subsong_count(void *opaque)
+{
+    AdPlugContext *ctx = (AdPlugContext *)opaque;
+    if (!ctx || !ctx->player) return -1;
+    unsigned int count = ctx->player->getsubsongs();
+    return count > 0 ? (int)count : 1;
+}
+
+extern "C" int adplug_context_select_subsong(void *opaque, int subsong)
+{
+    AdPlugContext *ctx = (AdPlugContext *)opaque;
+    if (!ctx || !ctx->player) return -1;
+    if (subsong < 0) return -1;
+    unsigned int count = ctx->player->getsubsongs();
+    if (count == 0) return subsong == 0 ? 0 : -1;
+    if ((unsigned int)subsong >= count) return -1;
+    try {
+        ctx->player->rewind(subsong);
+        ctx->opl->init();
+        ctx->samples_remaining_in_tick = 0;
+        ctx->fractional_tick_samples = 0.0;
+        ctx->playback_ended = false;
+        double length = ctx->player->songlength(subsong) / 1000.0;
+        ctx->song_duration = length > 0 ? length : 120.0;
+        return 0;
+    } catch (...) { return -1; }
+}
+
+extern "C" int adplug_context_get_subsong_info(void *opaque, int index, orz_subsong_info *out)
+{
+    AdPlugContext *ctx = (AdPlugContext *)opaque;
+    if (!ctx || !ctx->player || !out) return -1;
+    unsigned int count = ctx->player->getsubsongs();
+    if (count == 0) count = 1;
+    if (index < 0 || (unsigned int)index >= count) return -2;
+
+    ctx->title_scratch.clear();
+    out->title = nullptr;
+    if (index == 0) {
+        // Only the first song has a meaningful title in most AdPlug players.
+        try { ctx->title_scratch = ctx->player->gettitle(); } catch (...) {}
+        if (!ctx->title_scratch.empty()) out->title = ctx->title_scratch.c_str();
+        out->flags |= ORZ_SUBSONG_FLAG_DEFAULT;
+    }
+    try {
+        unsigned long length = ctx->player->songlength(index);
+        out->duration_seconds = length > 0 ? (double)length / 1000.0 : -1.0;
+    } catch (...) {
+        out->duration_seconds = -1.0;
+    }
+    return 0;
 }
 
 static AdPlugContext *legacy;

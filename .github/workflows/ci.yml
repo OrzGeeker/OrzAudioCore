@@ -21,6 +21,7 @@ jobs:
       matrix:
         include:
           - {label: macos-15, runner: xcode-27}
+          - {label: macos-15-intel, runner: macos-15-intel}
           - {label: ubuntu-24.04, runner: ubuntu-24.04}
     runs-on: ${{ matrix.runner }}
     steps:
@@ -215,6 +216,52 @@ jobs:
       - name: libFuzzer (30s)
         run: ORZ_FUZZ_LIBFUZZER=1 ORZ_FUZZ_PRESET=fuzz-libfuzzer ./script/fuzz.sh 30
 
+  android-aar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r27b
+          link-to-sdk: true
+      - uses: actions/cache@v4
+        with:
+          path: .wasm-build/cache
+          key: orz-decoder-sources-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('script/fetch-decoder-sources.sh') }}
+      - run: ./script/fetch-decoder-sources.sh
+      # JVM-only checks (generated manifest, capability math) need no emulator.
+      - name: AAR unit tests
+        run: cd SDK/Android && ./gradlew --no-daemon :audio-core:testDebugUnitTest
+      - name: Build x86_64 core + JNI bridge
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          JOBS: "4"
+          ORZ_AAR_TEST_SKIP_GRADLE: "1"
+        run: ./script/test-android-aar.sh
+      # KVM is present on hosted runners but the runner user cannot always open
+      # /dev/kvm; falling back to TCG keeps the job working, just slower.
+      - name: Allow KVM when available
+        run: sudo chmod 666 /dev/kvm 2>/dev/null || echo "no /dev/kvm, using TCG"
+      # Instrumented tests exercise the published JNI surface on a real runtime.
+      - name: Instrumented JNI tests
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 29
+          target: default
+          arch: x86_64
+          disable-animations: true
+          emulator-boot-timeout: 1800
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done' && cd SDK/Android && ./gradlew --no-daemon :audio-core:connectedDebugAndroidTest
+
   tsan:
     runs-on: ubuntu-24.04
     env:
@@ -253,6 +300,23 @@ jobs:
           node script/run-conformance.mjs
           --binary .cmake-build/${{ steps.host.outputs.preset }}/orz_conformance
           --out conformance --platform macos-arm64 --require-all
+      # Third-party decoders are not instrumented, but every adapter and the
+      # dispatcher are; leaks stay off because vendor allocations are common.
+      - name: Full-profile ASan/UBSan conformance
+        env:
+          ASAN_OPTIONS: detect_leaks=0:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          cmake -S . -B .cmake-build/sanitize-full -DORZ_PROFILE=full \
+            -DORZ_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake --build .cmake-build/sanitize-full -j4
+          node script/run-conformance.mjs \
+            --binary .cmake-build/sanitize-full/orz_conformance \
+            --out "$RUNNER_TEMP/sanitize-conformance" --platform macos-arm64-asan --require-all
+
       - name: Benchmark full profile
         run: >-
           node script/benchmark.mjs
