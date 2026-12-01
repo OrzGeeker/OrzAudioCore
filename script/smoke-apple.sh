@@ -7,7 +7,7 @@ set -euo pipefail
 
 XCFRAMEWORK="${1:?usage: smoke-apple.sh <OrzAudioCore.xcframework>}"
 [[ -d "$XCFRAMEWORK" ]] || { echo "missing xcframework: $XCFRAMEWORK" >&2; exit 2; }
-[[ -d "$XCFRAMEWORK/macos-arm64" ]] || { echo "xcframework has no macOS slice (lite is iOS-only)" >&2; exit 2; }
+ls -d "$XCFRAMEWORK"/macos-* >/dev/null 2>&1 || { echo "xcframework has no macOS slice" >&2; exit 2; }
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/orz-apple-smoke.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT

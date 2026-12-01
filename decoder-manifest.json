@@ -268,7 +268,8 @@
       ],
       "subsong": false,
       "fastForwardSeek": false,
-      "group": "synth"
+      "group": "synth",
+      "probe": false
     },
     {
       "id": "bp",

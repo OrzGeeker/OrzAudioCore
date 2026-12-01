@@ -69,6 +69,16 @@ if [[ "$PROFILE" == "full" ]]; then
   merge_static "$DEVICE" "$ROOT/.cmake-build/apple/deps/ios-device" "$OUT/merged/ios-device/libOrzAudioCore.a"
   merge_static "$SIMULATOR" "$ROOT/.cmake-build/apple/deps/ios-simulator" "$OUT/merged/ios-simulator/libOrzAudioCore.a"
   merge_static "$MACOS" "$ROOT/.cmake-build/apple/deps/macos-arm64" "$OUT/merged/macos/libOrzAudioCore.a"
+  # Optional Intel slice (built on a macos-15-intel runner and passed in by
+  # package-apple-sdk.sh). Merging both architectures into one static library
+  # makes xcodebuild emit a single `macos-arm64_x86_64` slice.
+  if [[ -n "${ORZ_MACOS_X86_64_LIB:-}" ]]; then
+    [[ -f "$ORZ_MACOS_X86_64_LIB" ]] || err "missing x86_64 macOS slice: $ORZ_MACOS_X86_64_LIB"
+    lipo -create "$OUT/merged/macos/libOrzAudioCore.a" "$ORZ_MACOS_X86_64_LIB" \
+      -output "$OUT/merged/macos/libOrzAudioCore-universal.a"
+    mv "$OUT/merged/macos/libOrzAudioCore-universal.a" "$OUT/merged/macos/libOrzAudioCore.a"
+    log "macOS slice is universal (arm64 + x86_64)"
+  fi
   log "Creating full-profile xcframework (device/simulator/macOS)"
   xcodebuild -create-xcframework \
     -library "$OUT/merged/ios-device/libOrzAudioCore.a" -headers "$HEADERS" \
@@ -80,10 +90,28 @@ else
   "$ROOT/script/build-sdk.sh" ios-simulator-lite
   DEVICE="$ROOT/.cmake-build/ios-device-lite/libOrzAudioCore.a"
   SIMULATOR="$ROOT/.cmake-build/ios-simulator-lite/libOrzAudioCore.a"
-  log "Creating builtin-lite xcframework (device/simulator)"
+  # builtin-lite is dependency-free, so a macOS slice can be built on the host
+  # too; add x86_64 when an Intel slice is provided so SwiftPM binary-target
+  # consumers on Intel Macs work as well.
+  # Explicit deployment target: without it the slice is built for the host SDK
+  # version and every consumer sees "built for newer macOS" linker warnings.
+  cmake -S "$ROOT" -B "$ROOT/.cmake-build/macos-lite" -DORZ_PROFILE=builtin-lite \
+    -DORZ_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
+    ${CMAKE_OSX_ARCHITECTURES:+-DCMAKE_OSX_ARCHITECTURES="$CMAKE_OSX_ARCHITECTURES"} >/dev/null
+  cmake --build "$ROOT/.cmake-build/macos-lite" -j "$(sysctl -n hw.logicalcpu 2>/dev/null || nproc)" >/dev/null
+  MACOS="$ROOT/.cmake-build/macos-lite/libOrzAudioCore.a"
+  [[ -f "$MACOS" ]] || err "missing macOS lite slice: $MACOS"
+  if [[ -n "${ORZ_MACOS_X86_64_LIB:-}" ]]; then
+    [[ -f "$ORZ_MACOS_X86_64_LIB" ]] || err "missing x86_64 macOS slice: $ORZ_MACOS_X86_64_LIB"
+    lipo -create "$MACOS" "$ORZ_MACOS_X86_64_LIB" -output "$OUT/libOrzAudioCore-macos-universal.a"
+    MACOS="$OUT/libOrzAudioCore-macos-universal.a"
+    log "macOS lite slice is universal (arm64 + x86_64)"
+  fi
+  log "Creating builtin-lite xcframework (device/simulator/macOS)"
   xcodebuild -create-xcframework \
     -library "$DEVICE" -headers "$HEADERS" \
     -library "$SIMULATOR" -headers "$HEADERS" \
+    -library "$MACOS" -headers "$HEADERS" \
     -output "$OUT/OrzAudioCore.xcframework"
 fi
 

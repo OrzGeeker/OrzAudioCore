@@ -17,22 +17,23 @@ given Release always match its tag.
 | macOS arm64 / x86_64 | `builtin-lite` | 3 | **Published** `OrzAudioCore-<ver>-macos-<arch>-builtin-lite.tar.gz` | Swift source package (`swift build`), C ABI |
 | Linux x86_64/arm64 | `server` | 23 | **Published** `OrzAudioCore-<ver>-linux-<arch>-server.tar.gz` | C ABI, CMake package |
 | Linux x86_64/arm64 | `builtin-lite` | 3 | **Published** `OrzAudioCore-<ver>-linux-<arch>-builtin-lite.tar.gz` | CMake package |
-| iOS device/simulator | `full` | 23 | **Published** `OrzAudioCore-<ver>-apple-full.xcframework.zip` (iOS + macOS arm64 slices) | Swift binary target |
-| iOS device/simulator | `builtin-lite` | 3 | **Published** `OrzAudioCore-<ver>-apple-builtin-lite.xcframework.zip` | Swift source/binary target |
+| iOS device/simulator | `full` | 23 | **Published** `OrzAudioCore-<ver>-apple-full.xcframework.zip` (iOS + universal macOS slice) | Swift binary target |
+| iOS device/simulator/macOS | `builtin-lite` | 3 | **Published** `OrzAudioCore-<ver>-apple-builtin-lite.xcframework.zip` (iOS + universal macOS) | Swift source/binary target |
 | Android arm64-v8a/armeabi-v7a/x86_64 | `full` | 23 | **Published** `OrzAudioCore-<ver>-android-full.tar.gz`, `.aar` | Kotlin `com.orzgeeker:audio-core-android` |
 | Web (Chrome/Safari/Firefox) | `full` + `builtin-lite` | 23 / 3 | **Published** `OrzAudioCore-<ver>-web-full.tgz` | npm `@orzmusic/audio-core` |
 | Windows x86_64 | `full` | 23 | **Published** `OrzAudioCore-<ver>-windows-x86_64-full.tar.gz` | C ABI (DLL + import lib) |
 | Windows x86_64 | `builtin-lite` | 3 | **Published** `OrzAudioCore-<ver>-windows-x86_64-builtin-lite.tar.gz` | C ABI (see [windows.md](windows.md)) |
+| Windows ARM64 | `builtin-lite` | 3 | **Published** `OrzAudioCore-<ver>-windows-arm64-builtin-lite.tar.gz` | C ABI (MSYS2 CLANGARM64) |
 
 ### Not supported (by design, not shipped)
 
 | Target | Why |
 |---|---|
-| Windows ARM64 (`windows-11-arm`) | The third-party decoder archives (`libopenmpt`, `gme`, `sidplayfp`, …) are only built for x86_64 MinGW; `builtin-lite` could be built but has no consumer yet. |
+| Windows ARM64 + `full` | The third-party decoder archives (`libopenmpt`, `gme`, `sidplayfp`, …) are only built for x86_64 MinGW; ARM64 ships `builtin-lite` only. |
 | Android x86 (32-bit) | Android has required 64-bit ABI support for years; only `arm64-v8a`, `armeabi-v7a`, `x86_64` are built. |
 | tvOS / watchOS / visionOS | The Apple artifact ships `ios-arm64`, `ios-arm64_x86_64-simulator`, `macos-arm64`; audio playback on those platforms is out of scope. |
-| Intel macOS + Apple XCFramework | The xcframework has no `macos-x86_64` slice; Intel Macs use the native tarball or build the SwiftPM source package. |
-| macOS arm64 + `builtin-lite` binary | `builtin-lite` is pure Swift/C source; `swift build` is the supported path (the `builtin-lite` tarballs exist for Linux/Windows/macOS-x86_64 packaging parity). |
+| macOS arm64 + `builtin-lite` binary | `builtin-lite` is pure Swift/C source; `swift build` is the supported path. The shipped `builtin-lite` XCFramework exists for iOS + universal macOS via binary target. |
+
 
 `server` and `full` contain the same formats and decoder versions but have
 different `cacheNamespace` values (`orzaudio-…-server-…` vs `…-full-…`) because

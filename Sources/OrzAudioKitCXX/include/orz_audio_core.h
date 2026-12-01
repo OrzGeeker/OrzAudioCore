@@ -93,6 +93,10 @@ typedef struct orz_subsong_info {
 
 #define ORZ_SUBSONG_FLAG_DEFAULT 1u
 
+/* `orz_format_info.platform_flags` bit: skip this decoder when probing unknown
+   input (see manifest `probe: false`). */
+#define ORZ_PLATFORM_FLAG_NO_PROBE 0x10u
+
 typedef struct orz_format_info {
     uint32_t struct_size;
     uint32_t abi_version;
@@ -102,6 +106,10 @@ typedef struct orz_format_info {
     const char *decoder_version;
     const char *category;
     uint32_t capabilities;
+    /* Bit 0..2: native/wasm/mobile wrapper availability. Bit 4
+       (ORZ_PLATFORM_FLAG_NO_PROBE): the decoder must only be opened with an
+       explicit format hint; `orz_probe()`/hint fallback skip it because its
+       parser is not safe on arbitrary bytes. */
     uint32_t platform_flags;
     uint64_t reserved[2];
     /* ABI 1.1: presentation bucket (`modules` / `retro` / `synth` /

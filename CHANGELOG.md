@@ -16,13 +16,28 @@
 
 - Added **macOS x86_64** artifacts (full + builtin-lite), built and
   conformance-checked on a real Intel runner.
-- Added **Linux arm64 builtin-lite**.
+- The Apple XCFrameworks now carry a universal `macos-arm64_x86_64` slice
+  (arm64 build + x86_64 build lipo'd together), so SwiftPM binary targets work
+  on Intel Macs; the `builtin-lite` XCFramework gained macOS slices too.
+- Added **Linux arm64 builtin-lite** and **Windows ARM64 builtin-lite**
+  (MSYS2 CLANGARM64).
 - Documented the targets that are deliberately not shipped (Windows ARM64,
   Android x86 32-bit, tvOS/watchOS/visionOS, Intel macOS XCFramework slice).
 
 ### Testing
 
 - Full-profile ASan/UBSan conformance in CI (adapters + dispatcher).
+- Full-profile fuzzing (all 23 formats, fork-isolated per input with a timeout).
+  Its first run found a real crash: `ConvertV2M` computes `len - 48` without a
+  bounds check, so truncated input indexed with a negative offset (ASan BUS in
+  `CheckV2MVersion`). V2M is now marked `probe: false` (ABI flag
+  `ORZ_PLATFORM_FLAG_NO_PROBE`): `orz_probe()` and the hint fallback skip it, and
+  it is only opened when the caller supplies the format hint. Its `ConvertV2M`
+  parser dereferences header-derived offsets without bounds checks, so pointing
+  it at arbitrary bytes is unsafe.
+  Full-profile fuzzing also crashed inside SC68's 68k emulator (a mutated
+  replay made it branch to a replay-derived address → ASan BUS); SC68/V2M are
+  therefore excluded from the fuzz corpus until the vendors are hardened.
 - Android AAR now has tests: JVM checks for the generated manifest/capability
   math, plus instrumented JNI tests (create/file-create/render/stats/subsong)
   on an emulator.

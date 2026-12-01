@@ -36,9 +36,18 @@ struct V2MContext {
 
 static void context_destroy(void *opaque);
 
+// `ConvertV2M` computes `inlen - sizeof(V2MHeader)` (48 bytes) without checking,
+// so truncated input makes it index with a negative offset and faults (ASan
+// reported a BUS in CheckV2MVersion while fuzzing the full profile). V2M files
+// start with a size-ish word (0x60/0x80) and a timestamp, not a magic string, so
+// the only safe cheap guard is a minimum length.
+static bool v2m_header_ok(const unsigned char *data, int len) {
+    return data != NULL && len >= 64;
+}
+
 static void *context_create(const char *format, const unsigned char *data, int len) {
     (void)format;
-    if (!data || len <= 0) return NULL;
+    if (!v2m_header_ok(data, len)) return NULL;
     V2MContext *ctx = new(std::nothrow) V2MContext();
     if (!ctx) return NULL;
 

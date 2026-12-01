@@ -61,6 +61,19 @@ jobs:
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" ./script/package-sdk.sh macos-x86_64 "$RUNNER_TEMP/release"
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" ./script/package-sdk.sh builtin-lite "$RUNNER_TEMP/release"
       - run: node script/fetch-conformance-fixtures.mjs
+      # Merge the x86_64 core with its decoder archives; the `apple` job lipo's
+      # it into the macOS slice of the XCFramework.
+      - name: Merge x86_64 macOS slice
+        run: |
+          mkdir -p "$RUNNER_TEMP/macos-x86_64-core"
+          archives=(.cmake-build/macos-x86_64/libOrzAudioCore.a)
+          for lib in Libraries/OrzAudioKit/native/lib*.a; do archives+=("$lib"); done
+          libtool -static -o "$RUNNER_TEMP/macos-x86_64-core/libOrzAudioCore.a" "${archives[@]}"
+          lipo -info "$RUNNER_TEMP/macos-x86_64-core/libOrzAudioCore.a"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-x86_64-core
+          path: ${{ runner.temp }}/macos-x86_64-core/libOrzAudioCore.a
       - run: >-
           node script/run-conformance.mjs
           --binary .cmake-build/macos-x86_64/orz_conformance
@@ -155,6 +168,7 @@ jobs:
           path: ${{ runner.temp }}/conformance/
 
   apple:
+    needs: macos-intel
     runs-on: macos-15
     timeout-minutes: 90
     steps:
@@ -171,7 +185,11 @@ jobs:
       - id: host
         run: echo "preset=macos-$(uname -m)" >> "$GITHUB_OUTPUT"
       - run: SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" ./script/package-sdk.sh "${{ steps.host.outputs.preset }}" "$RUNNER_TEMP/release"
-      - run: SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" ./script/package-apple-sdk.sh "$RUNNER_TEMP/release" --profile full
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-x86_64-core
+          path: ${{ runner.temp }}/macos-x86_64-core
+      - run: SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" ORZ_MACOS_X86_64_LIB="$RUNNER_TEMP/macos-x86_64-core/libOrzAudioCore.a" ./script/package-apple-sdk.sh "$RUNNER_TEMP/release" --profile full
       - run: SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" ./script/package-apple-sdk.sh "$RUNNER_TEMP/release" --profile builtin-lite
       - run: ./script/smoke-apple.sh "$RUNNER_TEMP/release/OrzAudioCore-${GITHUB_REF_NAME#v}-apple-full/OrzAudioCore.xcframework"
       - run: node script/fetch-conformance-fixtures.mjs
@@ -252,6 +270,45 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-windows-lite
+          path: ${{ runner.temp }}/conformance/
+
+  windows-arm64-lite:
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANGARM64
+          path-type: inherit
+          install: >-
+            git tar gzip curl
+            mingw-w64-clang-aarch64-toolchain mingw-w64-clang-aarch64-cmake
+            mingw-w64-clang-aarch64-ninja
+      - name: Verify tag and manifest version
+        shell: msys2 {0}
+        run: node script/check-release-readiness.mjs "${GITHUB_REF_NAME#v}"
+      - name: Package builtin-lite (ARM64)
+        shell: msys2 {0}
+        run: |
+          ORZ_PLATFORM=windows-arm64 ORZ_PROFILE_NAME=builtin-lite \
+            SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" \
+            ./script/package-sdk.sh builtin-lite "$RUNNER_TEMP/release"
+      - run: node script/fetch-conformance-fixtures.mjs --format ym,mid,bp
+      - shell: msys2 {0}
+        run: |
+          node script/run-conformance.mjs --binary .cmake-build/builtin-lite/orz_conformance.exe \
+            --out "$RUNNER_TEMP/conformance" --platform windows-arm64 --formats ym,mid,bp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-arm64-lite
+          path: |
+            ${{ runner.temp }}/release/*.tar.gz
+            ${{ runner.temp }}/release/*.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: conformance-windows-arm64
           path: ${{ runner.temp }}/conformance/
 
   windows-full:
@@ -361,7 +418,7 @@ jobs:
       - run: node script/compare-conformance.mjs conformance/linux-x86_64 conformance/android-x86_64 --allow-pcm-drift
 
   publish:
-    needs: [native, macos-intel, windows-lite, windows-full, server, web, apple, android, conformance-compare]
+    needs: [native, macos-intel, windows-lite, windows-arm64-lite, windows-full, server, web, apple, android, conformance-compare]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

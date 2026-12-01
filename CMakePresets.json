@@ -239,6 +239,16 @@
       "cacheVariables": {
         "ORZ_FUZZ_USE_LIBFUZZER": "ON"
       }
+    },
+    {
+      "name": "fuzz-full",
+      "displayName": "fuzz (full profile, clang + libFuzzer)",
+      "inherits": "fuzz",
+      "cacheVariables": {
+        "ORZ_PROFILE": "full",
+        "ORZ_BUILD_TESTS": "OFF",
+        "ORZ_BUILD_FUZZERS": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -325,6 +335,14 @@
     {
       "name": "fuzz-libfuzzer",
       "configurePreset": "fuzz-libfuzzer"
+    },
+    {
+      "name": "fuzz-full",
+      "configurePreset": "fuzz-full"
+    },
+    {
+      "name": "fuzz-full-libfuzzer",
+      "configurePreset": "fuzz-full"
     }
   ]
 }

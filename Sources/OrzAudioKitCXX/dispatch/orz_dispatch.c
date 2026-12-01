@@ -162,6 +162,9 @@ static OrzDecoderHandle *create_resolved(const char *format_hint,
     for (uint32_t i = 0; i < orz_registry_count(); ++i) {
         const OrzDecoderDescriptor *candidate = orz_registry_at(i);
         if (candidate == hinted) continue;
+        // Formats whose parser cannot safely see arbitrary bytes are never used
+        // as a fallback; the caller's hint must name them explicitly.
+        if (candidate->platform_flags & ORZ_PLATFORM_FLAG_NO_PROBE) continue;
         OrzDecoderHandle *handle = create_with_descriptor(candidate, data, size);
         if (handle) {
             if (out_entry) *out_entry = candidate;
@@ -559,6 +562,7 @@ orz_status orz_probe(const uint8_t *data, size_t size, const char *extension_hin
     for (uint32_t i = 0; i < orz_registry_count(); ++i) {
         const OrzDecoderDescriptor *entry = orz_registry_at(i);
         if (entry == hinted) continue;
+        if (entry->platform_flags & ORZ_PLATFORM_FLAG_NO_PROBE) continue;
         OrzDecoderHandle *candidate = create_with_descriptor(entry, data, size);
         if (candidate) {
             orz_decoder_destroy(candidate);
