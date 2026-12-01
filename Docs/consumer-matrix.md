@@ -7,6 +7,8 @@ Last updated for SDK 1.6.0. "Formats" is the runtime format count; the
 
 Published = a prebuilt asset on the GitHub Release, built and conformance-checked in
 CI. Source = buildable from this repository, but not shipped as a binary.
+`main` may describe the next version before its release tag exists; the assets on a
+given Release always match its tag.
 
 | Platform | Profile | Formats | Distribution | Official binding |
 |---|---|---|---|---|
