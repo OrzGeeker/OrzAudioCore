@@ -134,10 +134,39 @@ if [[ -z "$DEVICE" ]]; then
     DEVICE="$(xcrun simctl list devices available | sed -n 's/^ *iPhone[^(]*(\([0-9A-F-]\{36\}\)) (Shutdown).*/\1/p' | head -1 | tr -d '[:space:]')"
 fi
 [[ -n "$DEVICE" ]] || { echo "no iPhone simulator available" >&2; exit 2; }
-# `bootstatus -b` boots a shutdown device and waits; the explicit boot covers
-# runners where bootstatus times out on first boot.
-xcrun simctl bootstatus "$DEVICE" -b >/dev/null 2>&1 || xcrun simctl boot "$DEVICE" >/dev/null 2>&1 || true
-xcrun simctl bootstatus "$DEVICE" -b >/dev/null
 
-xcrun simctl spawn "$DEVICE" "$TMP/orz-ios-smoke"
-xcrun simctl spawn "$DEVICE" "$TMP/orz-ios-stream-smoke"
+# A "Booted" entry does not mean the service hub is ready: on the CI runner
+# `simctl spawn` can fail with "device is not booted" / "failed to bless service
+# hub" for a while after boot. Poll with a cheap spawn probe instead of trusting
+# the state string, and reboot once if it stays unusable.
+ensure_booted() {
+    local deadline=$((SECONDS + 180))
+    while (( SECONDS < deadline )); do
+        xcrun simctl bootstatus "$DEVICE" -b >/dev/null 2>&1 || true
+        # `getenv` needs a live device and is much cheaper than spawning.
+        if xcrun simctl getenv "$DEVICE" HOME >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 5
+    done
+    return 1
+}
+
+spawn_binary() {
+    local binary="$1"
+    if ! ensure_booted; then
+        echo "simulator $DEVICE never became usable" >&2
+        return 1
+    fi
+    if xcrun simctl spawn "$DEVICE" "$binary"; then
+        return 0
+    fi
+    echo "spawn failed for $(basename "$binary"); rebooting $DEVICE and retrying" >&2
+    xcrun simctl shutdown "$DEVICE" >/dev/null 2>&1 || true
+    xcrun simctl boot "$DEVICE" >/dev/null 2>&1 || true
+    ensure_booted || return 1
+    xcrun simctl spawn "$DEVICE" "$binary"
+}
+
+spawn_binary "$TMP/orz-ios-smoke"
+spawn_binary "$TMP/orz-ios-stream-smoke"
