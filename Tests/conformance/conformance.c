@@ -372,6 +372,16 @@ int main(int argc, char **argv) {
             printf("{\"error\": true}");
         }
     }
+
+    /* Selecting the first subsong must work whenever the format advertises
+       subsongs; multi-song banks (NSF, SC68, D00…) rely on this path. */
+    printf(",\n  \"subsongSelect\": ");
+    if (info.capabilities & ORZ_CAP_SUBSONG) {
+        orz_status select_status = orz_decoder_select_subsong_v1(decoder, 0);
+        printf("{\"status\": %d}", (int)select_status);
+    } else {
+        printf("{\"status\": -3, \"message\": \"format does not advertise subsong\"}");
+    }
     orz_decoder_destroy_v1(decoder);
 
     /* Subsongs: enumerate from separate handles so the main stream stays intact. */

@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.6.0
+
+### Capabilities
+
+- `d00` (DeFy Adlib Tracker) now enumerates subsongs: AdPlug is the only one of
+  our OPL players that overrides `getsubsongs()`, and it is the only AdPlug
+  format in the profile that can. `rad`/`hsc`/`amd` stay single-song and no
+  longer pretend otherwise.
+- Conformance records `subsongSelect` (selecting the first subsong) for every
+  format that advertises subsongs, so the multi-song path is exercised on NSF,
+  SC68 and D00.
+
+### Platforms
+
+- Added **macOS x86_64** artifacts (full + builtin-lite), built and
+  conformance-checked on a real Intel runner.
+- Added **Linux arm64 builtin-lite**.
+- Documented the targets that are deliberately not shipped (Windows ARM64,
+  Android x86 32-bit, tvOS/watchOS/visionOS, Intel macOS XCFramework slice).
+
+### Testing
+
+- Full-profile ASan/UBSan conformance in CI (adapters + dispatcher).
+- Android AAR now has tests: JVM checks for the generated manifest/capability
+  math, plus instrumented JNI tests (create/file-create/render/stats/subsong)
+  on an emulator.
+- `Docs/format-capabilities.md` is generated from the manifest and checked in CI.
+
 ## 1.5.0
 
 ABI 1.1 (backwards compatible; older struct sizes keep working).

@@ -18,6 +18,6 @@ ENTRY("mid", "MIDI", "midi", "1", "synth", "synth", BASE_CAPS, decoder_midi),
 ENTRY("v2m", "V2M", "v2m", "embedded", "synth", "synth", BASE_CAPS, decoder_v2m),
 ENTRY("bp", "SoundMon BP", "soundmon", "2", "synth", "synth", BASE_CAPS | ORZ_CAP_SEEK_FAST_FORWARD, decoder_bp),
 ENTRY("rad", "RAD", "adplug", "2.4", "synth", "synth", BASE_CAPS, decoder_adplug),
-ENTRY("d00", "D00", "adplug", "2.4", "synth", "synth", BASE_CAPS, decoder_adplug),
+ENTRY("d00", "D00", "adplug", "2.4", "synth", "synth", BASE_CAPS | ORZ_CAP_SUBSONG, decoder_adplug),
 ENTRY("hsc", "HSC", "adplug", "2.4", "synth", "synth", BASE_CAPS, decoder_adplug),
 ENTRY("amd", "AMD", "adplug", "2.4", "synth", "synth", BASE_CAPS, decoder_adplug)

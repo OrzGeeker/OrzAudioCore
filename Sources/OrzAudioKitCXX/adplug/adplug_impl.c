@@ -24,6 +24,9 @@ extern int adplug_context_get_sample_rate(void *);
 extern int adplug_context_get_channels(void *);
 extern int adplug_context_render(void *, float *, int);
 extern void adplug_context_destroy(void *);
+extern int adplug_context_get_subsong_count(void *);
+extern int adplug_context_select_subsong(void *, int);
+extern int adplug_context_get_subsong_info(void *, int, orz_subsong_info *);
 
 __attribute__((used)) const Decoder decoder_adplug = {
     "adplug",
@@ -35,5 +38,7 @@ __attribute__((used)) const Decoder decoder_adplug = {
     adplug_destroy,
     adplug_context_create, adplug_context_get_duration,
     adplug_context_get_sample_rate, adplug_context_get_channels,
-    adplug_context_render, adplug_context_destroy
+    adplug_context_render, adplug_context_destroy,
+    adplug_context_get_subsong_count, adplug_context_select_subsong, NULL,
+    adplug_context_get_subsong_info
 };

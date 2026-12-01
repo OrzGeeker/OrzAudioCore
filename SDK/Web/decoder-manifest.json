@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sdkVersion": "1.5.0",
+  "sdkVersion": "1.6.0",
   "abiVersion": "1.1",
   "formats": [
     {
@@ -309,7 +309,7 @@
         "full",
         "server"
       ],
-      "subsong": false,
+      "subsong": true,
       "fastForwardSeek": false,
       "group": "synth"
     },

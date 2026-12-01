@@ -29,7 +29,8 @@ OrzAudioCore 是 OrzMusic 下沉的跨平台解码边界。SDK 只负责格式�
 
 ## 能力与版本
 
-`decoder-manifest.json` 是 decoder ID、版本、分类、profile 和导航能力的单一数据源。修改后运行：
+`decoder-manifest.json` 是 decoder ID、版本、分类、profile 和导航能力的单一数据源；
+逐格式的能力矩阵由生成器写到 [format-capabilities.md](format-capabilities.md)。修改后运行：
 
 ```bash
 node script/generate-decoder-manifest.mjs
@@ -140,7 +141,9 @@ build-info、SBOM、licenses 和 checksum，并附生成的 SwiftPM binaryTarget
 | `fuzz-libfuzzer` | libFuzzer 覆盖率引导 | Linux clang / CI，`-max_total_time` |
 
 种子直接取 `Tests/conformance/fixtures` 里本 profile 的格式（builtin-lite 是 ym/mid/bp）
-加一个截断变体，不额外提交音乐文件。CI 的 `fuzz-smoke` 跑 30 秒 libFuzzer。
+加一个截断变体，不额外提交音乐文件。CI 的 `fuzz-smoke` 跑 30 秒 libFuzzer；`full-macos` 还会用 ASan/UBSan 重编 full
+profile 并对全部 23 个格式跑一遍 conformance（第三方解码器本身不插桩，覆盖的是
+适配层与 dispatcher；泄漏检测关闭，因为 vendor 分配很常见）。
 
 ## ABI 兼容性报告
 

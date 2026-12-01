@@ -9,7 +9,7 @@ instances are isolated and different instances can render concurrently.
 | Need | Profile | Artifact |
 |---|---|---|
 | Apache-2.0, YM/MIDI/SoundMon only | `builtin-lite` | SwiftPM source, lite XCFramework, `-builtin-lite` tarball |
-| All 23 formats, self-hosted/server | `full`/`server` | macOS/Linux/Windows tarball, iOS full XCFramework, Android AAR |
+| All 23 formats, self-hosted/server | `full`/`server` | macOS arm64/x86_64 and Linux/Windows tarballs, iOS full XCFramework, Android AAR |
 | Browser playback | `full` + `builtin-lite` | `@orzmusic/audio-core` npm tarball |
 
 The full/server artifacts are GPL-3.0-or-later because they statically link GPL
@@ -36,7 +36,9 @@ Android cross builds use the same archives script with a different toolchain:
 `libOrzAudioCore.so`/`.a` for `arm64-v8a`, `armeabi-v7a` and `x86_64`.
 
 The stable public API is documented in [Docs/orz-audio-core.md](Docs/orz-audio-core.md).
-Format, profile, decoder versions and cache namespaces are generated from
+Per-format navigation (native seek / emulated seek / subsong) is generated into
+[Docs/format-capabilities.md](Docs/format-capabilities.md). Format, profile,
+decoder versions and cache namespaces are generated from
 `decoder-manifest.json`; `orz_build_info()` and release `metadata/build-info.json`
 share that contract. Platform guides: [apple](Docs/apple.md), [Android](Docs/android.md),
 [Web](Docs/web.md), [consumer matrix](Docs/consumer-matrix.md),
