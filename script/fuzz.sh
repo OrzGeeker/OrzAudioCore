@@ -3,9 +3,11 @@
 #
 # Usage: script/fuzz.sh [seconds] [extra fuzzer args...]
 #
-# Seeds are the committed conformance fixtures for this profile (ym/mid/bp for
-# builtin-lite) plus a truncated copy, so the fuzzer starts from parseable input
-# instead of random noise.
+# Seeds are the committed conformance fixtures for the fuzzed profile
+# (builtin-lite: ym/mid/bp; full: all 23 formats) plus a truncated copy, so the
+# fuzzer starts from parseable input instead of random noise.
+#
+#   ORZ_FUZZ_PRESET=fuzz-full ORZ_FUZZ_PROFILE=full ORZ_FUZZ_LIBFUZZER=1 ./script/fuzz.sh 60
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,9 +22,10 @@ cmake --build "$BUILD" --target orz_fuzz_decoder -j "$(sysctl -n hw.logicalcpu 2
 
 CORPUS="$BUILD/corpus"
 mkdir -p "$CORPUS"
-formats="$(cd "$ROOT" && node -e '
+PROFILE="${ORZ_FUZZ_PROFILE:-builtin-lite}"
+formats="$(cd "$ROOT" && PROFILE="$PROFILE" node -e '
   const m = require("./decoder-manifest.json");
-  console.log(m.formats.filter(f => f.profiles.includes("builtin-lite")).map(f => f.id).join(","));
+  console.log(m.formats.filter(f => f.profiles.includes(process.env.PROFILE)).map(f => f.id).join(","));
 ')"
 for format in ${formats//,/ }; do
   directory="$ROOT/Tests/conformance/fixtures/$format"
@@ -44,5 +47,6 @@ if [[ "${ORZ_FUZZ_LIBFUZZER:-0}" == "1" ]]; then
   exec "$BINARY" "$CORPUS" -max_total_time="$SECONDS_TO_RUN" -print_final_stats=1 -rss_limit_mb=2048 "$@"
 else
   # Portable driver: mutate each seed ORZ_FUZZ_ITERS times under ASan/UBSan.
-  exec "$BINARY" "$CORPUS" --iters "${ORZ_FUZZ_ITERS:-500}" "$@"
+  exec "$BINARY" "$CORPUS" --iters "${ORZ_FUZZ_ITERS:-500}" \
+    --timeout-ms "${ORZ_FUZZ_TIMEOUT_MS:-5000}" "$@"
 fi

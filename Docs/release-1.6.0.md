@@ -11,10 +11,13 @@
 | 能力 | conformance 新增 `subsongSelect`，14 个 advertise subsong 的格式全部实测 select(0) | CI `conformance-*` 全绿 |
 | 平台 | `macos-x86_64` full + builtin-lite 制品（`macos-15-intel` 真机 runner + 23 格式 conformance） | release job 已就位，**只有打 tag 才会跑** |
 | 平台 | `linux-arm64` builtin-lite 制品 | release 矩阵 |
+| 平台 | `windows-arm64` builtin-lite 制品（MSYS2 CLANGARM64） | CI `windows-arm64-lite` + release job |
+| 平台 | Apple XCFramework 增加通用 `macos-arm64_x86_64` slice（full + lite） | CI `apple-universal-smoke` |
 | 平台 | CI 增加 `abi-lite (macos-15-intel)`，Intel 编译/测试每次 PR 都跑 | 已绿 |
 | 文档 | `Docs/consumer-matrix.md` 区分 Published / Source / Not supported；`Docs/format-capabilities.md` 由 manifest 生成 | `--check` |
 | 测试 | Android AAR JVM 单测 + instrumented JNI 测试（CI `android-aar`） | 模拟器上通过 |
 | 测试 | full-profile ASan/UBSan conformance（23 格式） | `full-macos` 已绿 |
+| 测试 | full-profile fuzz（23 格式，fork 隔离 + 超时）；首跑抓到 `ConvertV2M` 截断输入越界 | `full-macos` 新增步骤 |
 | 修复 | `orzaudio.map` 前缀通配 + JNI 导出断言（ABI 1.1 的 5 个入口曾漏导出） | 导出符号 11 → 16 |
 | 修复 | iOS 模拟器 smoke 就绪探测/重试、Web conformance 快进位、SID 峰值容差 | 1.5.0 之后的 PR |
 

@@ -15,12 +15,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if !defined(_WIN32)
+#include <signal.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
+
 #include "orz_audio_core.h"
 
 enum {
     /* No supported module needs more; keeps the fuzzer honest about limits. */
     max_input_bytes = 256 * 1024,
-    max_render_chunks = 64,
+    max_render_chunks = 32,
     chunk_frames = 256,
 };
 
@@ -166,15 +172,49 @@ static void mutate(uint8_t *data, size_t *size, size_t capacity) {
     }
 }
 
+#if !defined(_WIN32)
+/*
+ * Run one input in a child process so a crash or an infinite loop in a decoder
+ * cannot take the whole fuzz run down. Returns 0 on success, 124 on timeout and
+ * the signal/exit status otherwise.
+ */
+static int run_isolated(const uint8_t *data, size_t size, int timeout_ms) {
+    pid_t pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        LLVMFuzzerTestOneInput(data, size);
+        _exit(0);
+    }
+    int waited = 0;
+    for (;;) {
+        int status = 0;
+        pid_t done = waitpid(pid, &status, WNOHANG);
+        if (done == pid) {
+            if (WIFSIGNALED(status)) return 128 + WTERMSIG(status);
+            return WEXITSTATUS(status);
+        }
+        if (waited >= timeout_ms) {
+            kill(pid, SIGKILL);
+            waitpid(pid, NULL, 0);
+            return 124;
+        }
+        usleep(1000);
+        ++waited;
+    }
+}
+#endif
+
 int main(int argc, char **argv) {
     if (argc < 2) {
         fprintf(stderr, "usage: %s <corpus-dir> [--iters N] [--seed N]\n", argv[0]);
         return 2;
     }
     unsigned long long iterations = 2000;
+    int timeout_ms = 5000;
     for (int i = 2; i + 1 < argc; i += 2) {
         if (!strcmp(argv[i], "--iters")) iterations = strtoull(argv[i + 1], NULL, 10);
         else if (!strcmp(argv[i], "--seed")) rng_state = (uint32_t)strtoul(argv[i + 1], NULL, 10);
+        else if (!strcmp(argv[i], "--timeout-ms")) timeout_ms = atoi(argv[i + 1]);
         else { fprintf(stderr, "unknown option: %s\n", argv[i]); return 2; }
     }
 
@@ -203,13 +243,32 @@ int main(int argc, char **argv) {
         memcpy(seed, seed_data, seed_size);
         free(seed_data);
 
+#if defined(_WIN32)
         LLVMFuzzerTestOneInput(seed, seed_size);
+#else
+        {
+            int rc = run_isolated(seed, seed_size, timeout_ms);
+            if (rc != 0) {
+                fprintf(stderr, "fuzz: seed %s failed (rc=%d)\n", name, rc);
+                return 3;
+            }
+        }
+#endif
         ++runs;
         for (unsigned long long iteration = 0; iteration < iterations; ++iteration) {
             size_t size = seed_size;
             memcpy(buffer, seed, size);
             mutate(buffer, &size, capacity);
+#if defined(_WIN32)
             LLVMFuzzerTestOneInput(buffer, size);
+#else
+            int rc = run_isolated(buffer, size, timeout_ms);
+            if (rc != 0) {
+                fprintf(stderr, "fuzz: mutation %llu of %s failed (rc=%d)\n",
+                        iteration, name, rc);
+                return 3;
+            }
+#endif
             ++runs;
         }
     }

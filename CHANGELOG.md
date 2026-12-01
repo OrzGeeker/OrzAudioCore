@@ -16,13 +16,22 @@
 
 - Added **macOS x86_64** artifacts (full + builtin-lite), built and
   conformance-checked on a real Intel runner.
-- Added **Linux arm64 builtin-lite**.
+- The Apple XCFrameworks now carry a universal `macos-arm64_x86_64` slice
+  (arm64 build + x86_64 build lipo'd together), so SwiftPM binary targets work
+  on Intel Macs; the `builtin-lite` XCFramework gained macOS slices too.
+- Added **Linux arm64 builtin-lite** and **Windows ARM64 builtin-lite**
+  (MSYS2 CLANGARM64).
 - Documented the targets that are deliberately not shipped (Windows ARM64,
   Android x86 32-bit, tvOS/watchOS/visionOS, Intel macOS XCFramework slice).
 
 ### Testing
 
 - Full-profile ASan/UBSan conformance in CI (adapters + dispatcher).
+- Full-profile fuzzing (all 23 formats, fork-isolated per input with a timeout).
+  Its first run found a real crash: `ConvertV2M` computes `len - 48` without a
+  bounds check, so truncated input indexed with a negative offset (ASan BUS in
+  `CheckV2MVersion`). The V2M adapter now validates the 48-byte header (magic +
+  version) before handing bytes to the vendor converter.
 - Android AAR now has tests: JVM checks for the generated manifest/capability
   math, plus instrumented JNI tests (create/file-create/render/stats/subsong)
   on an emulator.

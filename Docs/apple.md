@@ -7,10 +7,14 @@ Two Apple products are published. Pick by the formats you need, not by platform:
 | `OrzAudioCore` source package / lite XCFramework | `builtin-lite` | `ym` `mid` `bp` | SwiftPM source (Apache-2.0) |
 | `OrzAudioCore-<ver>-apple-full.xcframework.zip` | `full` | all 23 manifest formats | Release asset + generated `Package.swift` |
 
-The XCFramework contains `ios-arm64`, `ios-arm64_x86_64-simulator` and
-`macos-arm64`. **Intel Macs** use `OrzAudioCore-<ver>-macos-x86_64-full.tar.gz`
-(C ABI) or build the SwiftPM source package against it; there is no
-`macos-x86_64` slice in the XCFramework.
+The full XCFramework contains `ios-arm64`, `ios-arm64_x86_64-simulator` and
+`macos-arm64_x86_64` (the macOS slice is a lipo of the arm64 build and the
+x86_64 build from the Intel runner), so SwiftPM binary targets work on both
+Apple Silicon and Intel Macs. The `builtin-lite` XCFramework ships the same
+three slices; its macOS slice is built dependency-free on the host.
+
+The Intel x86_64 macOS C archive is also published standalone as
+`OrzAudioCore-<ver>-macos-x86_64-full.tar.gz` for CMake/C consumers.
 
 The lite product has no GPL dependency. The full product statically links
 `libopenmpt`, `gme`, `sidplayfp`, `asap`, `sc68`, `adplug`, `v2m` and

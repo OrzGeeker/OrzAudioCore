@@ -133,6 +133,48 @@ jobs:
           name: conformance-windows-full
           path: conformance/
 
+  windows-arm64-lite:
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANGARM64
+          path-type: inherit
+          install: >-
+            git tar gzip curl
+            mingw-w64-clang-aarch64-toolchain mingw-w64-clang-aarch64-cmake
+            mingw-w64-clang-aarch64-ninja
+      - name: Configure + build builtin-lite (ARM64)
+        shell: msys2 {0}
+        run: |
+          cmake -S . -B build -G Ninja -DORZ_PROFILE=builtin-lite -DORZ_BUILD_TESTS=ON \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          cmake --build build
+      - name: Tests (ARM64)
+        shell: msys2 {0}
+        run: ctest --test-dir build --output-on-failure
+      - name: Package + conformance (ARM64)
+        shell: msys2 {0}
+        run: |
+          ORZ_PLATFORM=windows-arm64 ORZ_PROFILE_NAME=builtin-lite \
+            ./script/package-sdk.sh builtin-lite "$RUNNER_TEMP/release"
+          node script/fetch-conformance-fixtures.mjs --format ym,mid,bp
+          node script/run-conformance.mjs --binary build/orz_conformance.exe \
+            --out "$RUNNER_TEMP/conformance" --platform windows-arm64 --formats ym,mid,bp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-arm64-lite
+          path: |
+            ${{ runner.temp }}/release/*.tar.gz
+            ${{ runner.temp }}/release/*.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: conformance-windows-arm64
+          path: ${{ runner.temp }}/conformance/
+
   conformance-lite:
     name: conformance-lite (${{ matrix.os }}, ${{ matrix.platform }})
     strategy:
@@ -317,6 +359,12 @@ jobs:
             --binary .cmake-build/sanitize-full/orz_conformance \
             --out "$RUNNER_TEMP/sanitize-conformance" --platform macos-arm64-asan --require-all
 
+      # Fork-isolated so a decoder hang/crash is reported instead of blocking the run.
+      - name: Full-profile fuzz (ASan, 3 min)
+        run: |
+          ORZ_FUZZ_PROFILE=full ORZ_FUZZ_PRESET=fuzz-full \
+            ORZ_FUZZ_ITERS=60 ORZ_FUZZ_TIMEOUT_MS=5000 ./script/fuzz.sh 1
+
       - name: Benchmark full profile
         run: >-
           node script/benchmark.mjs
@@ -335,6 +383,28 @@ jobs:
         with:
           name: benchmarks-full-macos
           path: benchmarks/
+
+  apple-universal-smoke:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./script/build-sdk.sh ios-device-lite
+      - run: ./script/build-sdk.sh ios-simulator-lite
+      # Cross-compiled x86_64 slice stands in for the Intel runner output so the
+      # lipo/create-xcframework path is validated on every PR, not only at release.
+      - name: Build x86_64 lite slice
+        run: |
+          cmake -S . -B .cmake-build/macos-x86_64-lite -DORZ_PROFILE=builtin-lite \
+            -DORZ_BUILD_TESTS=OFF -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+          cmake --build .cmake-build/macos-x86_64-lite -j4
+      - name: Build universal builtin-lite xcframework
+        run: |
+          ORZ_MACOS_X86_64_LIB=.cmake-build/macos-x86_64-lite/libOrzAudioCore.a \
+            ./script/build-xcframework.sh --profile builtin-lite
+          ls .cmake-build/xcframework/OrzAudioCore.xcframework
+          ls -d .cmake-build/xcframework/OrzAudioCore.xcframework/macos-* >/dev/null
+      - run: ./script/smoke-apple.sh .cmake-build/xcframework/OrzAudioCore.xcframework
 
   apple-simulator-smoke:
     runs-on: xcode-27
