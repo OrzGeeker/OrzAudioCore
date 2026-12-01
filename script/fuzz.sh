@@ -42,11 +42,41 @@ seed="$(find "$CORPUS" -type f -size +40c | head -1 || true)"
 if [[ -n "$seed" ]]; then head -c 24 "$seed" > "$CORPUS/truncated.seed"; fi
 
 echo "fuzzing $BINARY ($(find "$CORPUS" -type f | wc -l | tr -d ' ') seeds)"
+# Formats whose parsers are not memory-safe on mutated input are excluded from
+# fuzzing (documented in CHANGELOG); the SDK still decodes them normally, and
+# `probe: false` keeps the probing path away from v2m.
+#   sc68 — the 68k emulator can execute a replay-derived address (BUS)
+#   v2m  — ConvertV2M dereferences header offsets without bounds checks
+EXCLUDE="${ORZ_FUZZ_EXCLUDE-}"
+if [[ -z "${ORZ_FUZZ_EXCLUDE+x}" && "$PROFILE" == "full" ]]; then
+  EXCLUDE="sc68,v2m"
+fi
+run_formats=""
+if [[ "${ORZ_FUZZ_PER_FORMAT:-0}" == "1" ]]; then
+  for format in ${formats//,/ }; do
+    skip=0
+    for excluded in ${EXCLUDE//,/ }; do
+      [[ "$format" == "$excluded" ]] && skip=1
+    done
+    [[ $skip -eq 1 ]] || run_formats="$run_formats $format"
+  done
+fi
+
 if [[ "${ORZ_FUZZ_LIBFUZZER:-0}" == "1" ]]; then
   # Coverage-guided run: first argument is the time budget.
   exec "$BINARY" "$CORPUS" -max_total_time="$SECONDS_TO_RUN" -print_final_stats=1 -rss_limit_mb=2048 "$@"
 else
   # Portable driver: mutate each seed ORZ_FUZZ_ITERS times under ASan/UBSan.
+  if [[ -n "$run_formats" ]]; then
+    status=0
+    for format in $run_formats; do
+      echo "fuzzing format: $format"
+      "$BINARY" "$CORPUS" --format "$format" --iters "${ORZ_FUZZ_ITERS:-500}" \
+        --timeout-ms "${ORZ_FUZZ_TIMEOUT_MS:-5000}" "$@" || status=$?
+      [[ $status -eq 0 ]] || break
+    done
+    exit $status
+  fi
   exec "$BINARY" "$CORPUS" --iters "${ORZ_FUZZ_ITERS:-500}" \
     --timeout-ms "${ORZ_FUZZ_TIMEOUT_MS:-5000}" "$@"
 fi

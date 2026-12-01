@@ -35,6 +35,9 @@
   it is only opened when the caller supplies the format hint. Its `ConvertV2M`
   parser dereferences header-derived offsets without bounds checks, so pointing
   it at arbitrary bytes is unsafe.
+  Full-profile fuzzing also crashed inside SC68's 68k emulator (a mutated
+  replay made it branch to a replay-derived address → ASan BUS); SC68/V2M are
+  therefore excluded from the fuzz corpus until the vendors are hardened.
 - Android AAR now has tests: JVM checks for the generated manifest/capability
   math, plus instrumented JNI tests (create/file-create/render/stats/subsong)
   on an emulator.

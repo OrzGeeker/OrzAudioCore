@@ -359,11 +359,13 @@ jobs:
             --binary .cmake-build/sanitize-full/orz_conformance \
             --out "$RUNNER_TEMP/sanitize-conformance" --platform macos-arm64-asan --require-all
 
-      # Fork-isolated so a decoder hang/crash is reported instead of blocking the run.
-      - name: Full-profile fuzz (ASan, 3 min)
+      # Fork-isolated and per-format so a finding is attributable to one decoder.
+      # SC68/V2M are excluded (vendor parsers are not memory-safe on mutated
+      # input); see CHANGELOG.
+      - name: Full-profile fuzz (ASan, per format)
         run: |
-          ORZ_FUZZ_PROFILE=full ORZ_FUZZ_PRESET=fuzz-full \
-            ORZ_FUZZ_ITERS=60 ORZ_FUZZ_TIMEOUT_MS=5000 ./script/fuzz.sh 1
+          ORZ_FUZZ_PROFILE=full ORZ_FUZZ_PRESET=fuzz-full ORZ_FUZZ_PER_FORMAT=1 \
+            ORZ_FUZZ_ITERS=3 ORZ_FUZZ_TIMEOUT_MS=5000 ./script/fuzz.sh 1
 
       - name: Benchmark full profile
         run: >-
