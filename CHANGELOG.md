@@ -33,6 +33,10 @@ ABI 1.1 (backwards compatible; older struct sizes keep working).
   (`benchmarks/<platform>.{json,md}`); the full-profile CI job uploads them next
   to the conformance reports. Report-only: thresholds are opt-in via
   `--baseline ... --fail-on-regression`.
+- `script/generate-export-map.mjs` derives the ELF version script from the
+  public header (a stale map hid ABI 1.1 symbols in shared builds), and the
+  generator asserts the Kotlin manifest row arity against the binding's data
+  class.
 - `script/abi-report.mjs` snapshots the public `orz_*` surface and struct
   layouts, checks it against `abi/abi-baseline.json` in CI, and ships
   `metadata/abi-report.json` inside native artifacts.
