@@ -5,21 +5,13 @@
  * JNI 入口:第三方符号(ASAPInfo_*、adplug、sidplayfp、sc68、gme ...)一律 local,
  * 否则会出现上千个导出符号,既污染进程符号空间,也可能和 App 里其它库互相抢占。
  *
- * 新增 JNI 方法时同步在这里加一行。
+ * 用前缀通配而不是逐条列:新增 JNI 方法时漏加一行会让 Java 侧在运行时抛
+ * UnsatisfiedLinkError,而 ABI 1.1 的三个新入口就正好漏过一次。build-android-aar.sh
+ * 和 script/test-android-aar.sh 会核对 Kotlin 里每个 `external fun` 都真的导出。
  */
 ORZAUDIO_1.0 {
     global:
-        Java_com_orzgeeker_audiocore_OrzAudioCore_nativeCreateDecoder;
-        Java_com_orzgeeker_audiocore_OrzAudioCore_nativeStreamInfo;
-        Java_com_orzgeeker_audiocore_OrzAudioCore_nativeRenderF32;
-        Java_com_orzgeeker_audiocore_OrzAudioCore_nativeSeek;
-        Java_com_orzgeeker_audiocore_OrzAudioCore_nativeSelectSubsong;
-        Java_com_orzgeeker_audiocore_OrzAudioCore_nativeCancel;
-        Java_com_orzgeeker_audiocore_OrzAudioCore_nativeDestroy;
-        Java_com_orzgeeker_audiocore_OrzAudioCore_nativeProbe;
-        Java_com_orzgeeker_audiocore_OrzAudioCore_nativeFormatIds;
-        Java_com_orzgeeker_audiocore_OrzAudioCore_nativeAbiVersion;
-        Java_com_orzgeeker_audiocore_OrzAudioCore_nativeBuildInfo;
+        Java_com_orzgeeker_audiocore_OrzAudioCore_*;
     local:
         *;
 };

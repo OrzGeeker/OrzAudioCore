@@ -27,6 +27,24 @@ VERSION="$(node -p "require('$ROOT/decoder-manifest.json').sdkVersion")"
 STAGE="$ROOT/.cmake-build/aar-test-sdk"
 rm -rf "$STAGE"
 "$ROOT/script/package-android-sdk.sh" "$STAGE" >/dev/null
+
+# Every Kotlin `external fun` must be exported by the version script; a missing
+# entry only shows up as UnsatisfiedLinkError on a device.
+verify_jni_exports() {
+    local so="$1"
+    local kotlin="$ROOT/SDK/Android/audio-core/src/main/java/com/orzgeeker/audiocore/OrzAudioCore.kt"
+    local declared exported missing=""
+    declared="$(grep -o 'external fun [A-Za-z0-9_]*' "$kotlin" | awk '{print $3}' | sort -u)"
+    exported="$(nm -D --defined-only "$so" | awk '{print $3}' | sed 's/.*OrzAudioCore_//; s/@.*//' | sort -u)"
+    for name in $declared; do
+        grep -qx "$name" <<<"$exported" || missing="$missing $name"
+    done
+    if [[ -n "$missing" ]]; then
+        echo "liborzaudio.so is missing JNI exports:$missing" >&2
+        return 1
+    fi
+}
+
 CORE="$STAGE/OrzAudioCore-$VERSION-android-full/android/$ABI/libOrzAudioCore.a"
 INCLUDE="$STAGE/OrzAudioCore-$VERSION-android-full/native/include"
 [[ -f "$CORE" ]] || { echo "missing packaged core archive for $ABI" >&2; exit 2; }
@@ -43,6 +61,7 @@ cmake --build "$BUILD" -j "$JOBS"
 DEST="$ROOT/SDK/Android/audio-core/src/main/jniLibs/$ABI"
 mkdir -p "$DEST"
 cp "$BUILD/liborzaudio.so" "$DEST/"
+verify_jni_exports "$DEST/liborzaudio.so"
 
 if [[ "${ORZ_AAR_TEST_SKIP_GRADLE:-0}" == "1" ]]; then
   echo "built $DEST/liborzaudio.so ($ABI)"
