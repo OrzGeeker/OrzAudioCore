@@ -22,6 +22,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // TCG/emulator `getprop` can take longer than ddmlib's 5s default, which
+    // makes Gradle skip the device as "Unknown API Level".
+    adbOptions { timeOutInMs = 120_000 }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

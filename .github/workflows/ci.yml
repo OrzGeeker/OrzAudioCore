@@ -244,6 +244,10 @@ jobs:
           JOBS: "4"
           ORZ_AAR_TEST_SKIP_GRADLE: "1"
         run: ./script/test-android-aar.sh
+      # KVM is present on hosted runners but the runner user cannot always open
+      # /dev/kvm; falling back to TCG keeps the job working, just slower.
+      - name: Allow KVM when available
+        run: sudo chmod 666 /dev/kvm 2>/dev/null || echo "no /dev/kvm, using TCG"
       # Instrumented tests exercise the published JNI surface on a real runtime.
       - name: Instrumented JNI tests
         uses: reactivecircus/android-emulator-runner@v2
@@ -255,8 +259,18 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-boot-timeout: 1800
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel off
-          script: cd SDK/Android && ./gradlew --no-daemon :audio-core:connectedDebugAndroidTest
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb wait-for-device
+            for attempt in $(seq 1 60); do
+              booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+              [ "$booted" = "1" ] && break
+              sleep 5
+            done
+            adb shell getprop ro.build.version.sdk
+            adb shell pm list packages > /dev/null
+            export ANDROID_SERIAL=emulator-5554
+            cd SDK/Android && ./gradlew --no-daemon :audio-core:connectedDebugAndroidTest
 
   tsan:
     runs-on: ubuntu-24.04
