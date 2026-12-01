@@ -38,14 +38,11 @@ static void context_destroy(void *opaque);
 
 // `ConvertV2M` computes `inlen - sizeof(V2MHeader)` (48 bytes) without checking,
 // so truncated input makes it index with a negative offset and faults (ASan
-// reported a BUS in CheckV2MVersion while fuzzing the full profile). Validate
-// the header before handing the bytes to the vendor converter.
+// reported a BUS in CheckV2MVersion while fuzzing the full profile). V2M files
+// start with a size-ish word (0x60/0x80) and a timestamp, not a magic string, so
+// the only safe cheap guard is a minimum length.
 static bool v2m_header_ok(const unsigned char *data, int len) {
-    if (!data || len < 64) return false;
-    if (data[0] != 'V' || data[1] != '2' || data[2] != 'M' || data[3] != 0) return false;
-    uint32_t version = 0;
-    memcpy(&version, data + 4, sizeof(version));
-    return version <= 3;  // known V2M revisions
+    return data != NULL && len >= 64;
 }
 
 static void *context_create(const char *format, const unsigned char *data, int len) {

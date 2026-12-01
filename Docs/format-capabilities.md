@@ -6,31 +6,35 @@ player actually implements. "seek native" = the library can jump; "seek emulated
 = the SDK re-creates the decoder and renders forward (ORZ_CAP_SEEK_FAST_FORWARD);
 "subsong" = `orz_get_subsong_info()` enumerates songs.
 
-| Format | Label | Decoder | Category / group | Seek native | Seek emulated | Subsong | Profiles |
-|---|---|---|---|---|---|---|---|
-| `xm` | XM | openmpt@0.8.0 | module / modules | native | — | yes | full, server |
-| `mod` | MOD | openmpt@0.8.0 | module / modules | native | — | yes | full, server |
-| `it` | IT | openmpt@0.8.0 | module / modules | native | — | yes | full, server |
-| `s3m` | S3M | openmpt@0.8.0 | module / modules | native | — | yes | full, server |
-| `mo3` | MO3 | openmpt@0.8.0 | module / modules | native | — | yes | full, server |
-| `mtm` | MTM | openmpt@0.8.0 | module / modules | native | — | yes | full, server |
-| `fc13` | FC 1.3 | openmpt@0.8.0 | module / modules | native | — | yes | full, server |
-| `fc14` | FC 1.4 | openmpt@0.8.0 | module / modules | native | — | yes | full, server |
-| `nsf` | NSF | gme@0.6.3 | console / retro | — | emulated | yes | full, server |
-| `spc` | SPC | gme@0.6.3 | console / retro | native | — | yes | full, server |
-| `sid` | SID | sidplayfp@3.0.2 | console / retro | — | — | yes | full, server |
-| `sc68` | SC68 | sc68@embedded | console / retro | native | — | yes | full, server |
-| `ym` | YM | ym6@1 | console / retro | — | emulated | — | builtin-lite, full, server |
-| `sap` | SAP | asap@embedded | console / retro | native | — | yes | full, server |
-| `ahx` | AHX | ahx2play@embedded | console / retro | — | — | — | full, server |
-| `thx` | THX | ahx2play@embedded | console / retro | — | — | — | full, server |
-| `mid` | MIDI | midi@1 | synth / synth | — | — | — | builtin-lite, full, server |
-| `v2m` | V2M | v2m@embedded | synth / synth | — | — | — | full, server |
-| `bp` | SoundMon BP | soundmon@2 | synth / synth | — | emulated | — | builtin-lite, full, server |
-| `rad` | RAD | adplug@2.4 | synth / synth | — | — | — | full, server |
-| `d00` | D00 | adplug@2.4 | synth / synth | — | — | yes | full, server |
-| `hsc` | HSC | adplug@2.4 | synth / synth | — | — | — | full, server |
-| `amd` | AMD | adplug@2.4 | synth / synth | — | — | — | full, server |
+| Format | Label | Decoder | Category / group | Seek native | Seek emulated | Subsong | Probe | Profiles |
+|---|---|---|---|---|---|---|---|---|
+| `xm` | XM | openmpt@0.8.0 | module / modules | native | — | yes | auto | full, server |
+| `mod` | MOD | openmpt@0.8.0 | module / modules | native | — | yes | auto | full, server |
+| `it` | IT | openmpt@0.8.0 | module / modules | native | — | yes | auto | full, server |
+| `s3m` | S3M | openmpt@0.8.0 | module / modules | native | — | yes | auto | full, server |
+| `mo3` | MO3 | openmpt@0.8.0 | module / modules | native | — | yes | auto | full, server |
+| `mtm` | MTM | openmpt@0.8.0 | module / modules | native | — | yes | auto | full, server |
+| `fc13` | FC 1.3 | openmpt@0.8.0 | module / modules | native | — | yes | auto | full, server |
+| `fc14` | FC 1.4 | openmpt@0.8.0 | module / modules | native | — | yes | auto | full, server |
+| `nsf` | NSF | gme@0.6.3 | console / retro | — | emulated | yes | auto | full, server |
+| `spc` | SPC | gme@0.6.3 | console / retro | native | — | yes | auto | full, server |
+| `sid` | SID | sidplayfp@3.0.2 | console / retro | — | — | yes | auto | full, server |
+| `sc68` | SC68 | sc68@embedded | console / retro | native | — | yes | auto | full, server |
+| `ym` | YM | ym6@1 | console / retro | — | emulated | — | auto | builtin-lite, full, server |
+| `sap` | SAP | asap@embedded | console / retro | native | — | yes | auto | full, server |
+| `ahx` | AHX | ahx2play@embedded | console / retro | — | — | — | auto | full, server |
+| `thx` | THX | ahx2play@embedded | console / retro | — | — | — | auto | full, server |
+| `mid` | MIDI | midi@1 | synth / synth | — | — | — | auto | builtin-lite, full, server |
+| `v2m` | V2M | v2m@embedded | synth / synth | — | — | — | hint-only | full, server |
+| `bp` | SoundMon BP | soundmon@2 | synth / synth | — | emulated | — | auto | builtin-lite, full, server |
+| `rad` | RAD | adplug@2.4 | synth / synth | — | — | — | auto | full, server |
+| `d00` | D00 | adplug@2.4 | synth / synth | — | — | yes | auto | full, server |
+| `hsc` | HSC | adplug@2.4 | synth / synth | — | — | — | auto | full, server |
+| `amd` | AMD | adplug@2.4 | synth / synth | — | — | — | auto | full, server |
 
 WASM returns `ORZ_ERROR_UNSUPPORTED_OPERATION` from `orz_decoder_create_file_v1`;
 file-backed creation is native-only.
+
+`hint-only` (manifest `probe: false`, ABI flag `ORZ_PLATFORM_FLAG_NO_PROBE`)
+means the decoder is never tried on unknown bytes: open it with the format hint,
+because its third-party parser is not safe on arbitrary input.

@@ -30,8 +30,11 @@
 - Full-profile fuzzing (all 23 formats, fork-isolated per input with a timeout).
   Its first run found a real crash: `ConvertV2M` computes `len - 48` without a
   bounds check, so truncated input indexed with a negative offset (ASan BUS in
-  `CheckV2MVersion`). The V2M adapter now validates the 48-byte header (magic +
-  version) before handing bytes to the vendor converter.
+  `CheckV2MVersion`). V2M is now marked `probe: false` (ABI flag
+  `ORZ_PLATFORM_FLAG_NO_PROBE`): `orz_probe()` and the hint fallback skip it, and
+  it is only opened when the caller supplies the format hint. Its `ConvertV2M`
+  parser dereferences header-derived offsets without bounds checks, so pointing
+  it at arbitrary bytes is unsafe.
 - Android AAR now has tests: JVM checks for the generated manifest/capability
   math, plus instrumented JNI tests (create/file-create/render/stats/subsong)
   on an emulator.
