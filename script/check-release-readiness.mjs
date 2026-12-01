@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +29,16 @@ for (const [source, actual] of expected) {
 }
 if (JSON.stringify(webManifest) !== JSON.stringify(manifest)) {
   throw new Error('SDK/Web/decoder-manifest.json differs from decoder-manifest.json');
+}
+
+// The shared library exports only what this map lists; a stale map hides new
+// ABI entry points on Linux/Android until something links against them.
+const mapCheck = spawnSync(process.execPath, ['script/generate-export-map.mjs', '--check'], {
+  cwd: root,
+  encoding: 'utf8',
+});
+if (mapCheck.status !== 0) {
+  throw new Error((mapCheck.stderr || mapCheck.stdout || 'export map check failed').trim());
 }
 
 const baseVersion = `${match[1]}.${match[2]}.${match[3]}`;

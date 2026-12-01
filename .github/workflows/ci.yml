@@ -35,6 +35,16 @@ jobs:
       - run: ctest --test-dir .cmake-build/builtin-lite --output-on-failure
       - name: ABI compatibility report
         run: node script/abi-report.mjs --library .cmake-build/builtin-lite/libOrzAudioCore.a --check abi/abi-baseline.json
+      # The static archive keeps every symbol; the shared library only exports
+      # what cmake/orz-audio-core.map lists. Build + link the consumer against
+      # the shared library so a stale map fails here, not at release time.
+      - name: Shared library export check
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S . -B .cmake-build/shared -DORZ_PROFILE=builtin-lite \
+            -DORZ_BUILD_SHARED=ON -DORZ_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build .cmake-build/shared -j4
+          ctest --test-dir .cmake-build/shared --output-on-failure
       - run: swift test
       - run: cmake --install .cmake-build/builtin-lite --prefix "$RUNNER_TEMP/orzcore"
       - run: cmake -S Tests/SDK/consumer -B "$RUNNER_TEMP/consumer" -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/orzcore"
