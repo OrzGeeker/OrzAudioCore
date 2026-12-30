@@ -70,8 +70,8 @@ fetch adplug \
   'https://github.com/adplug/adplug/releases/download/adplug-2.4/adplug-2.4.tar.bz2' \
   'de18463bf7c0cb639a3228ad47e69eb7f78a5a197802d325f3a5ed7e1c56d57f'
 fetch asap \
-  'https://downloads.sourceforge.net/project/asap/asap/8.0.0/asap-8.0.0.tar.gz' \
-  '062d7db2a0747bf9200560141452f8fa2289909b147ac40a5bb5b60d5275a14f'
+  'https://downloads.sourceforge.net/project/asap/asap/8.0.1/asap-8.0.1.tar.gz' \
+  '0393ce21389dc94f8dae2062fc99b608825e515c23285618dd719565ecbc1df7'
 fetch v2m \
   'https://github.com/Sound-Linux-More/v2mplayer/archive/2d6b6aaa880380a3945e1a314c4cf45099bc747d.tar.gz' \
   '27a2031c7431f74633fcbdfbb32974f2905480903e077b9c6fe4f40da783d4f8'

@@ -21,7 +21,7 @@ player actually implements. "seek native" = the library can jump; "seek emulated
 | `sid` | SID | sidplayfp@3.0.2 | console / retro | — | — | yes | auto | full, server |
 | `sc68` | SC68 | sc68@embedded | console / retro | native | — | yes | auto | full, server |
 | `ym` | YM | ym6@1 | console / retro | — | emulated | — | auto | builtin-lite, full, server |
-| `sap` | SAP | asap@embedded | console / retro | native | — | yes | auto | full, server |
+| `sap` | SAP | asap@8.0.1 | console / retro | native | — | yes | auto | full, server |
 | `ahx` | AHX | ahx2play@embedded | console / retro | — | — | — | auto | full, server |
 | `thx` | THX | ahx2play@embedded | console / retro | — | — | — | auto | full, server |
 | `mid` | MIDI | midi@1 | synth / synth | — | — | — | auto | builtin-lite, full, server |

@@ -1,6 +1,6 @@
 # Consumer matrix
 
-Last updated for SDK 1.6.0. "Formats" is the runtime format count; the
+Last updated for SDK 1.6.1. "Formats" is the runtime format count; the
 `decoder-manifest.json` profile list is the source of truth.
 
 ## Platform × profile

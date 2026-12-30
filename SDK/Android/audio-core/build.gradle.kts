@@ -9,7 +9,7 @@ plugins {
     `maven-publish`
 }
 
-val orzAudioCoreVersion = providers.gradleProperty("orzAudioCoreVersion").orElse("1.6.0").get()
+val orzAudioCoreVersion = providers.gradleProperty("orzAudioCoreVersion").orElse("1.6.1").get()
 
 android {
     namespace = "com.orzgeeker.audiocore"

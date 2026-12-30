@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.1
+
+### Dependencies
+
+- Upgraded vendored **ASAP** from 8.0.0 to 8.0.1 (GPL-2.0-or-later remains
+  unchanged). The manifest now records `asap` as `8.0.1` instead of
+  `embedded`, so the version is visible in `build-info.json` / SBOM and the
+  full/server cache fingerprint changes. SAP native seek and subsong behavior
+  keep the same public API.
+
 ## 1.6.0
 
 ### Capabilities

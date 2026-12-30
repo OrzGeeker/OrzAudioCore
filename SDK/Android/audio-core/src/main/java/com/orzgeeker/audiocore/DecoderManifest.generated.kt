@@ -3,9 +3,9 @@ package com.orzgeeker.audiocore
 
 object DecoderManifest {
     const val PROFILE = "full"
-    const val SDK_VERSION = "1.6.0"
+    const val SDK_VERSION = "1.6.1"
     const val ABI_VERSION = "1.1"
-    const val CACHE_NAMESPACE = "orzaudio-1.6.0-full-a107c62bbe34"
+    const val CACHE_NAMESPACE = "orzaudio-1.6.1-full-459e7e469680"
 
     val formats: List<DecoderFormatInfo> = listOf(
         DecoderFormatInfo("xm", "XM", "openmpt", "0.8.0", "module", "modules", true, true, true),
@@ -21,7 +21,7 @@ object DecoderManifest {
         DecoderFormatInfo("sid", "SID", "sidplayfp", "3.0.2", "console", "retro", false, true, false),
         DecoderFormatInfo("sc68", "SC68", "sc68", "embedded", "console", "retro", true, true, true),
         DecoderFormatInfo("ym", "YM", "ym6", "1", "console", "retro", false, false, true),
-        DecoderFormatInfo("sap", "SAP", "asap", "embedded", "console", "retro", true, true, true),
+        DecoderFormatInfo("sap", "SAP", "asap", "8.0.1", "console", "retro", true, true, true),
         DecoderFormatInfo("ahx", "AHX", "ahx2play", "embedded", "console", "retro", false, false, false),
         DecoderFormatInfo("thx", "THX", "ahx2play", "embedded", "console", "retro", false, false, false),
         DecoderFormatInfo("mid", "MIDI", "midi", "1", "synth", "synth", false, false, false),
