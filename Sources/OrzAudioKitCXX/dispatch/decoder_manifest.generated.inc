@@ -11,7 +11,7 @@ ENTRY("spc", "SPC", "gme", "0.6.3", "console", "retro", BASE_CAPS | ORZ_CAP_SEEK
 ENTRY("sid", "SID", "sidplayfp", "3.0.2", "console", "retro", BASE_CAPS | ORZ_CAP_SUBSONG, ALL_PLATFORMS, decoder_sidplayfp),
 ENTRY("sc68", "SC68", "sc68", "embedded", "console", "retro", BASE_CAPS | ORZ_CAP_SEEK | ORZ_CAP_SUBSONG | ORZ_CAP_SEEK_FAST_FORWARD, ALL_PLATFORMS, decoder_sc68),
 ENTRY("ym", "YM", "ym6", "1", "console", "retro", BASE_CAPS | ORZ_CAP_SEEK_FAST_FORWARD, ALL_PLATFORMS, decoder_ym6),
-ENTRY("sap", "SAP", "asap", "embedded", "console", "retro", BASE_CAPS | ORZ_CAP_SEEK | ORZ_CAP_SUBSONG | ORZ_CAP_SEEK_FAST_FORWARD, ALL_PLATFORMS, decoder_asap),
+ENTRY("sap", "SAP", "asap", "8.0.1", "console", "retro", BASE_CAPS | ORZ_CAP_SEEK | ORZ_CAP_SUBSONG | ORZ_CAP_SEEK_FAST_FORWARD, ALL_PLATFORMS, decoder_asap),
 ENTRY("ahx", "AHX", "ahx2play", "embedded", "console", "retro", BASE_CAPS, ALL_PLATFORMS, decoder_uade_ahx),
 ENTRY("thx", "THX", "ahx2play", "embedded", "console", "retro", BASE_CAPS, ALL_PLATFORMS, decoder_uade_ahx),
 ENTRY("mid", "MIDI", "midi", "1", "synth", "synth", BASE_CAPS, ALL_PLATFORMS, decoder_midi),

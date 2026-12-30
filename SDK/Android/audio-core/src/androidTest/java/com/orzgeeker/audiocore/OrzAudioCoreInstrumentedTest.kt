@@ -40,10 +40,10 @@ class OrzAudioCoreInstrumentedTest {
         val info = OrzAudioCore.buildInfoObject
         assertNotNull(info)
         assertEquals("OrzAudioCore", info!!.sdk)
-        assertEquals("1.6.0", info.version)
+        assertEquals("1.6.1", info.version)
         assertEquals("1.1", info.abi)
         assertEquals("full", info.profile)
-        assertTrue(info.cacheNamespace.startsWith("orzaudio-1.6.0-full-"))
+        assertTrue(info.cacheNamespace.startsWith("orzaudio-1.6.1-full-"))
         assertEquals(1, OrzAudioCore.abiVersionMajor)
         assertEquals(1, OrzAudioCore.abiVersionMinor)
         assertEquals(23, OrzAudioCore.nativeFormats.size)

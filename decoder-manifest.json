@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sdkVersion": "1.6.0",
+  "sdkVersion": "1.6.1",
   "abiVersion": "1.1",
   "formats": [
     {
@@ -202,7 +202,7 @@
       "id": "sap",
       "name": "SAP",
       "decoder": "asap",
-      "version": "embedded",
+      "version": "8.0.1",
       "category": "console",
       "profiles": [
         "full",

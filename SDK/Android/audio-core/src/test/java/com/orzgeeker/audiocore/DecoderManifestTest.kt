@@ -15,9 +15,9 @@ class DecoderManifestTest {
         assertEquals("full", DecoderManifest.PROFILE)
         assertEquals(23, DecoderManifest.formats.size)
         assertEquals(DecoderManifest.formats.size, DecoderManifest.supportedIds.size)
-        assertEquals("1.6.0", DecoderManifest.SDK_VERSION)
+        assertEquals("1.6.1", DecoderManifest.SDK_VERSION)
         assertEquals("1.1", DecoderManifest.ABI_VERSION)
-        assertTrue(DecoderManifest.CACHE_NAMESPACE.startsWith("orzaudio-1.6.0-full-"))
+        assertTrue(DecoderManifest.CACHE_NAMESPACE.startsWith("orzaudio-1.6.1-full-"))
     }
 
     @Test
